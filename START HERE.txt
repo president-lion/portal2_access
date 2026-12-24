@@ -1,0 +1,15 @@
+PORTAL 2 ACCESS - START HERE
+
+1. Close Portal 2 if it is running.
+2. Run Install.bat. If the game is not in the default Steam folder, run it from a command prompt with the
+   game folder, for example:
+   Install.bat "D:\SteamLibrary\steamapps\common\Portal 2"
+3. Start Portal 2. You will hear "Portal 2 Access loaded", then the main menu.
+4. Use the arrow keys to move, Enter to choose, Escape to go back. Left and Right change a setting.
+5. F3 repeats the last line. F4 reads the whole window.
+6. In Options, Keyboard/Mouse, Edit Keys/Buttons: Enter, then press the new key, to change a binding.
+   Escape cancels. Delete clears the key.
+7. If something is read wrong, press Shift+F4 on that screen. That writes the screen layout to
+   portal2\addons\portal2_access\logs\dump.log. Send that file and speech.log from the same folder.
+
+To remove the mod, run Uninstall.bat the same way.

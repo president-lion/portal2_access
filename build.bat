@@ -1,0 +1,17 @@
+@echo off
+setlocal
+set VS=C:\Program Files\Microsoft Visual Studio\18\Community
+call "%VS%\VC\Auxiliary\Build\vcvars32.bat" >nul || exit /b 1
+cd /d "%~dp0"
+if not exist build mkdir build
+set CFLAGS=/nologo /O2 /MT /EHa /W3 /std:c++17 /utf-8 /DWIN32_LEAN_AND_MEAN /DNOMINMAX /D_CRT_SECURE_NO_WARNINGS /Isrc\third_party\prism /Fobuild\
+cl %CFLAGS% /LD src\plugin\plugin.cpp src\plugin\game.cpp src\plugin\log.cpp src\plugin\speech.cpp src\plugin\menu.cpp src\plugin\paintcap.cpp /Fe:build\portal2_access.dll /link /MACHINE:X86 user32.lib || exit /b 1
+cl /nologo /O2 /MT /W3 /Fobuild\ tools\hdrun.c /Fe:build\hdrun.exe /link user32.lib || exit /b 1
+if not exist dist\addons\portal2_access mkdir dist\addons\portal2_access
+copy /Y build\portal2_access.dll dist\addons\portal2_access\ >nul || exit /b 1
+if exist src\third_party\prism\prism.dll copy /Y src\third_party\prism\prism.dll dist\addons\portal2_access\ >nul
+> dist\addons\portal2_access.vdf echo "Plugin"
+>> dist\addons\portal2_access.vdf echo {
+>> dist\addons\portal2_access.vdf echo 	"file"	"addons/portal2_access/portal2_access"
+>> dist\addons\portal2_access.vdf echo }
+echo BUILD_OK

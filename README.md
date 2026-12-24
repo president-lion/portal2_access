@@ -1,0 +1,54 @@
+# Portal 2 Access
+
+A screen reader mod for Portal 2. It speaks the game's menus through your screen reader (NVDA, JAWS and
+others, via [Prism](https://github.com/ethindp/prism)), so a blind player can get through every menu on
+their own.
+
+This first release covers the menus. Gameplay features (aiming, a scanner, captions and more) come next.
+
+## What it reads
+
+- Every window as it opens: its title, and for messages and confirmations, the whole message and which
+  key does what ("Enter: Quit. Escape: Cancel").
+- The item you move to, with its value and position: "Speaker Configuration, Headphones, 3 of 9".
+- Sliders as percentages, and every change you make with Left and Right.
+- Lists: saved games with their chapter, the chapter list, extras, the key bindings with section names
+  and the key bound to each action ("ACTIONS, Fire Blue Portal, MOUSE1, 7 of 31").
+- The pause menu, saving, loading screens and the "please wait" screens.
+
+## Keys
+
+| Key | What it does |
+| --- | --- |
+| F3 | Repeat the last thing spoken |
+| F4 | Read the whole current window, top to bottom |
+| Shift+F4 | Write the menu layout to `logs\dump.log` (for bug reports) |
+
+Menus are driven with the game's own keys: arrows to move, Enter to choose, Escape to go back. Left and
+Right change values. In the key bindings list, Enter starts editing a key and Delete clears it.
+
+## Install
+
+1. Close Portal 2.
+2. Run `Install.bat`. If the game is not in the default Steam folder, give its folder:
+   `Install.bat "D:\SteamLibrary\steamapps\common\Portal 2"`
+3. Start the game. You should hear "Portal 2 Access loaded".
+
+`Uninstall.bat` removes it again.
+
+The mod is a Source server plugin (`portal2\addons\portal2_access.vdf`), so the game loads it at startup.
+
+## Building
+
+Needs Visual Studio with the C++ x86 tools. Run `build.bat`; the plugin lands in `build\` and a ready
+folder in `dist\addons\`. Prism is built separately as a 32-bit DLL.
+
+## How it works
+
+The plugin follows VGUI keyboard focus and reads label text through the panel interface. Values that the
+game only draws (option choices, slider fill, window titles) are captured from the drawing calls each
+panel makes. Details are in `FINDINGS.md`.
+
+## Licence
+
+MIT. Prism is under its own licence; see `THIRD-PARTY.txt`.

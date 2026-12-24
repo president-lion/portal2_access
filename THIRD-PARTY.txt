@@ -1,0 +1,11 @@
+Third-party software used by Portal 2 Access
+
+Prism (speech and braille output through screen readers)
+  https://github.com/ethindp/prism
+  Mozilla Public License 2.0. prism.dll ships unmodified; its source is at the link above.
+  The licence text is in src/third_party/prism/LICENSE.
+
+SourceAutoRecord (SAR)
+  https://github.com/p2sr/SourceAutoRecord
+  MIT License, Copyright (c) 2021 The SAR authors.
+  Several Portal 2 vtable indices in src/plugin/sdk.h and paintcap.cpp come from SAR's offset tables.

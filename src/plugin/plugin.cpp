@@ -1,0 +1,241 @@
+// Portal 2 Access: server plugin entry, the per-frame hook, keys and the test inbox.
+#include "sdk.h"
+#include "game.h"
+#include "log.h"
+#include "speech.h"
+#include "menu.h"
+#include "paintcap.h"
+#include "strings.h"
+#include <stdio.h>
+#include <string.h>
+#include <string>
+#include <vector>
+
+using namespace p2a;
+
+namespace {
+
+// ---- vtable hook on IEngineVGui::Paint: runs every frame on the main thread, menus included.
+void **g_origVtbl = nullptr;
+void **g_newVtbl = nullptr;
+typedef int(__fastcall *Paint_t)(void *, void *, int);
+Paint_t g_origPaint = nullptr;
+bool g_inTick = false;
+double g_lastTick = 0;
+bool g_testMode = false;
+
+void Tick();
+
+int __fastcall PaintHook(void *self, void *edx, int mode)
+{
+    PaintCapNewFrame();
+    int r = g_origPaint(self, edx, mode);
+    if (!g_inTick) {
+        double t = Now();
+        if (t - g_lastTick >= 1.0 / 60.0) {
+            g_lastTick = t;
+            g_inTick = true;
+            Tick();
+            g_inTick = false;
+        }
+    }
+    return r;
+}
+
+bool InstallHook()
+{
+    void *obj = g.engineVGui;
+    if (!obj) return false;
+    g_origVtbl = *(void ***)obj;
+    int n = 0;
+    MEMORY_BASIC_INFORMATION mbi;
+    while (n < 256) {
+        void *e = g_origVtbl[n];
+        if (!VirtualQuery(e, &mbi, sizeof mbi) || !(mbi.Protect & (PAGE_EXECUTE_READ | PAGE_EXECUTE | PAGE_EXECUTE_READWRITE)))
+            break;
+        n++;
+    }
+    if (n <= vt::EngineVGui_Paint) {
+        Log("hook: enginevgui vtable too short (%d)", n);
+        return false;
+    }
+    g_newVtbl = new void *[n + 1];
+    g_newVtbl[0] = g_origVtbl[-1]; // RTTI slot
+    memcpy(g_newVtbl + 1, g_origVtbl, n * sizeof(void *));
+    g_origPaint = (Paint_t)g_origVtbl[vt::EngineVGui_Paint];
+    g_newVtbl[1 + vt::EngineVGui_Paint] = (void *)&PaintHook;
+    *(void ***)obj = g_newVtbl + 1;
+    Log("hook: enginevgui Paint hooked (vtable %d entries)", n);
+    return true;
+}
+
+void RemoveHook()
+{
+    if (g_origVtbl && g.engineVGui) *(void ***)g.engineVGui = g_origVtbl;
+    g_origVtbl = nullptr;
+}
+
+// ---- keys, polled while the game window has focus. Menus swallow game binds, so menu keys are read here.
+bool GameHasFocus()
+{
+    HWND fg = GetForegroundWindow();
+    DWORD pid = 0;
+    GetWindowThreadProcessId(fg, &pid);
+    return pid == GetCurrentProcessId();
+}
+
+struct KeyState {
+    int vk;
+    bool down;
+};
+KeyState g_keys[] = {{VK_F3, false}, {VK_F4, false}};
+
+void PollKeys()
+{
+    if (!GameHasFocus()) {
+        for (auto &k : g_keys) k.down = false;
+        return;
+    }
+    bool ctrl = (GetAsyncKeyState(VK_CONTROL) & 0x8000) != 0;
+    bool shift = (GetAsyncKeyState(VK_SHIFT) & 0x8000) != 0;
+    bool alt = (GetAsyncKeyState(VK_MENU) & 0x8000) != 0;
+    for (auto &k : g_keys) {
+        bool d = (GetAsyncKeyState(k.vk) & 0x8000) != 0;
+        if (d && !k.down && !ctrl && !alt) {
+            if (k.vk == VK_F3) RepeatLast();
+            if (k.vk == VK_F4) {
+                if (shift)
+                    MenuDump("key");
+                else
+                    MenuReadScreen();
+            }
+        }
+        k.down = d;
+    }
+}
+
+// ---- test inbox: a silent test run (-p2a_test) reads commands from logs\test_in.txt.
+long g_inboxPos = 0;
+double g_lastInbox = 0;
+
+void PollInbox()
+{
+    double t = Now();
+    if (t - g_lastInbox < 0.1) return;
+    g_lastInbox = t;
+    std::string path = ModDir() + "logs\\test_in.txt";
+    FILE *f = _fsopen(path.c_str(), "rb", _SH_DENYNO);
+    if (!f) return;
+    fseek(f, 0, SEEK_END);
+    long end = ftell(f);
+    if (end < g_inboxPos) g_inboxPos = 0;
+    if (end == g_inboxPos) {
+        fclose(f);
+        return;
+    }
+    fseek(f, g_inboxPos, SEEK_SET);
+    std::string data(end - g_inboxPos, '\0');
+    fread(&data[0], 1, data.size(), f);
+    fclose(f);
+    size_t lastNl = data.rfind('\n');
+    if (lastNl == std::string::npos) return;
+    g_inboxPos += (long)lastNl + 1;
+    data.resize(lastNl);
+    size_t pos = 0;
+    while (pos <= data.size()) {
+        size_t nl = data.find('\n', pos);
+        if (nl == std::string::npos) nl = data.size();
+        std::string line = data.substr(pos, nl - pos);
+        pos = nl + 1;
+        while (!line.empty() && (line.back() == '\r' || line.back() == ' ')) line.pop_back();
+        if (line.empty()) continue;
+        Log("test: %s", line.c_str());
+        if (line == "dump")
+            MenuDump("test");
+        else if (line == "screen")
+            MenuReadScreen();
+        else if (line == "repeat")
+            RepeatLast();
+        else if (line.rfind("cmd ", 0) == 0)
+            ClientCmd(line.c_str() + 4);
+        else if (line.rfind("mark ", 0) == 0)
+            LogTo("speech.log", line.c_str());
+        else if (line == "quit")
+            ClientCmd("quit");
+    }
+}
+
+void Tick()
+{
+    __try {
+        PollKeys();
+        if (g_testMode) PollInbox();
+        MenuTick();
+    } __except (EXCEPTION_EXECUTE_HANDLER) {
+        static int crashes = 0;
+        if (crashes++ < 5) Log("tick: exception 0x%08lx caught", GetExceptionCode());
+    }
+}
+
+class Plugin : public IServerPluginCallbacks {
+public:
+    bool Load(CreateInterfaceFn interfaceFactory, CreateInterfaceFn) override
+    {
+        LogInit();
+        g_testMode = HasLaunchFlag("-p2a_test");
+        Log("command line: %s", GetCommandLineA());
+        if (!g.Init(interfaceFactory)) {
+            Log("load: required interfaces missing; menu reading is off");
+            SpeechInit();
+            Speak(str::LoadedNoMenus);
+            return true;
+        }
+        SpeechInit();
+        MenuInit();
+        InstallHook();
+        PaintCapInstall();
+        Speak(str::Loaded);
+        return true;
+    }
+    void Unload() override
+    {
+        RemoveHook();
+        PaintCapRemove();
+        SpeechShutdown();
+        Log("unloaded");
+        LogShutdown();
+    }
+    void Pause() override {}
+    void UnPause() override {}
+    const char *GetPluginDescription() override { return "Portal 2 Access"; }
+    void LevelInit(char const *map) override { Log("level init: %s", map ? map : ""); }
+    void ServerActivate(void *, int, int) override {}
+    void GameFrame(bool) override {}
+    void LevelShutdown() override { Log("level shutdown"); }
+    void ClientFullyConnect(void *) override {}
+    void ClientActive(void *) override {}
+    void ClientDisconnect(void *) override {}
+    void ClientPutInServer(void *, char const *) override {}
+    void SetCommandClient(int) override {}
+    void ClientSettingsChanged(void *) override {}
+    int ClientConnect(bool *, void *, const char *, const char *, char *, int) override { return 0; }
+    int ClientCommand(void *, const void *&) override { return 0; }
+    int NetworkIDValidated(const char *, const char *) override { return 0; }
+    void OnQueryCvarValueFinished(int, void *, int, const char *, const char *) override {}
+    void OnEdictAllocated(void *) override {}
+    void OnEdictFreed(const void *) override {}
+};
+
+Plugin g_plugin;
+
+} // namespace
+
+extern "C" __declspec(dllexport) void *CreateInterface(const char *name, int *rc)
+{
+    if (name && strcmp(name, "ISERVERPLUGINCALLBACKS002") == 0) {
+        if (rc) *rc = 0;
+        return static_cast<IServerPluginCallbacks *>(&g_plugin);
+    }
+    if (rc) *rc = 1;
+    return nullptr;
+}

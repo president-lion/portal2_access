@@ -1,0 +1,7 @@
+research/
+build/
+dist/
+*.log
+*.obj
+*.pdb
+src/third_party/prism/prism.dll
