@@ -35,9 +35,10 @@ While you look up or down, a tone plays, higher the further up you look: an octa
 looking straight up, an octave below straight down. It stops a moment after the view settles.
 
 When the game waits for you to stand somewhere or look at something (the painting in the first
-room, the ceiling and floor checks), a pad plays from that direction. It is a single note on the
-look tone's scale, set to the height of the objective: when your look tone matches the pad, you are
-looking straight at it. Nearer, its filter opens. Looking-only checks count
+room, the ceiling and floor checks), a pad plays from that direction: a chord that builds up from F3
+as you get nearer, and its filter opens. For a spot to put a portal on (tutorial maps only, below) it
+is instead a single note on the look tone's scale, set to the spot's height: when your look tone
+matches the pad, you are looking straight at it. Looking-only checks count
 nearer as looking closer to the spot. A few story steps that only have dialogue are marked the
 same way, such as getting out of the container after Wheatley's "I'll meet you up ahead". When the check is done, the pad resolves into F major
 (F A C F A C) with a bell strummed up the same chord, and fades.
