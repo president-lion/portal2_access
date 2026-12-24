@@ -222,6 +222,8 @@ struct Elevator {
     void *open = nullptr;
     bool searched = false, armed = false, logged = false;
     Vec3 at = {0, 0, 0};
+    int doorSlot = -1; // the chamber's exit door: the test chamber door nearest the elevator
+    void *door = nullptr;
 } g_elev;
 
 bool EndsWith(const char *s, const char *tail)
@@ -260,9 +262,22 @@ void FindElevator()
             g_elev.at = c;
         }
     }
-    char line[160];
-    _snprintf_s(line, _TRUNCATE, "objective: elevator %s at %.0f %.0f %.0f, opener %s", g_elev.step ? "found" : "missing",
-                g_elev.at.x, g_elev.at.y, g_elev.at.z, g_elev.open ? "found" : "missing");
+    float bestDoor = 1500;
+    for (int i = 0; g_elev.step && i < EntsCount(); i++) {
+        void *e = EntAt(i);
+        Vec3 c;
+        if (!e || strcmp(EntClass(e), "prop_testchamber_door") || !EntCentre(e, c)) continue;
+        float d = sqrtf((c.x - tp.x) * (c.x - tp.x) + (c.y - tp.y) * (c.y - tp.y) + (c.z - tp.z) * (c.z - tp.z));
+        if (d < bestDoor) {
+            bestDoor = d;
+            g_elev.doorSlot = i;
+            g_elev.door = e;
+        }
+    }
+    char line[200];
+    _snprintf_s(line, _TRUNCATE, "objective: elevator %s at %.0f %.0f %.0f, opener %s, exit door %s", g_elev.step ? "found" : "missing",
+                g_elev.at.x, g_elev.at.y, g_elev.at.z, g_elev.open ? "found" : "missing",
+                g_elev.door ? EntName(g_elev.door) : "none");
     LogTo("scan.log", line);
 }
 
@@ -284,9 +299,34 @@ bool ElevatorActive(Objective &o)
     return true;
 }
 
+// Before the exit grill: the chamber's exit door, once you are in its part of the map.
+bool ExitDoorActive(Objective &o)
+{
+    if (!g_elev.door || g_elev.armed || EntAt(g_elev.doorSlot) != g_elev.door) return false;
+    Vec3 c, eye;
+    if (!EntCentre(g_elev.door, c) || !EntPlayerEye(eye)) return false;
+    float dx = c.x - eye.x, dy = c.y - eye.y;
+    if (dx * dx + dy * dy > 1500.f * 1500.f || fabsf(c.z - eye.z) > 600) return false;
+    o.cond = g_elev.door;
+    o.slot = g_elev.doorSlot;
+    o.target = nullptr;
+    o.at = c;
+    o.proximity = 60;
+    o.fov = 360;
+    return true;
+}
+
+bool StoryGoalActive(Objective &o);
+
 bool GoalActive(Objective &o)
 {
+    if (StoryGoalActive(o)) return true;
     if (ElevatorActive(o)) return true;
+    return ExitDoorActive(o);
+}
+
+bool StoryGoalActive(Objective &o)
+{
     for (auto &w : g_goals) {
         if (!w.trigger || EntAt(w.triggerSlot) != w.trigger || !w.armed) continue;
         o.cond = w.trigger;

@@ -26,15 +26,28 @@ mk() {
   $CS author president-lion > /dev/null
 }
 
-mk glass "if(h == 1, 1, if(h == 2, 0.35, if(h == 3, 0.12, if(h == 4, 0.28, if(h == 6, 0.1, if(h == 8, 0.14, 0))))))" 3 0.09 0.25 1 1 0.6 0.3 2.5 "Cube Glass Pad"
-mk pulse "abs(sin(pi * h * 0.25)) / h" 1 0 0.001 0.12 0 0.05 0.15 0.8 "Floor Button Pulse"
-mk hum_blue "if(h == 1, 1, if(h == 2, 0.3, if(h == 3, 0.1, 0)))" 2 0.06 0.3 1 1 0.4 0.1 1.5 "Blue Portal Hum"
-mk hum_orange "1 / h ^ 1.6" 2 0.08 0.3 1 1 0.4 0.1 1.5 "Orange Portal Hum"
+MKONLY=${MKONLY:-all}
+[ "$MKONLY" = portals ] || mk glass "if(h == 1, 1, if(h == 2, 0.35, if(h == 3, 0.12, if(h == 4, 0.28, if(h == 6, 0.1, if(h == 8, 0.14, 0))))))" 3 0.09 0.25 1 1 0.6 0.3 2.5 "Cube Glass Pad"
+# The glass timbre plucked: plays over the pad while a cube can be picked up.
+[ "$MKONLY" = portals ] || mk glass_pluck "if(h == 1, 1, if(h == 2, 0.35, if(h == 3, 0.12, if(h == 4, 0.28, if(h == 6, 0.1, if(h == 8, 0.14, 0))))))" 3 0.09 0.002 0.35 0 0.2 0.25 1.5 "Cube Glass Pluck"
+[ "$MKONLY" = portals ] || mk pulse "abs(sin(pi * h * 0.25)) / h" 1 0 0.001 0.12 0 0.05 0.15 0.8 "Floor Button Pulse"
+# Portals you can walk into: brighter. Behind glass or leading nowhere: muffled (few harmonics).
+mk hum_blue "if(h <= 14, 1 / h ^ 1.25, 0)" 2 0.06 0.3 1 1 0.4 0.1 1.5 "Blue Portal Hum"
+mk hum_orange "if(h <= 28, 1 / h ^ 1.05, 0)" 2 0.08 0.3 1 1 0.4 0.1 1.5 "Orange Portal Hum"
+mk hum_blue_closed "if(h == 1, 1, if(h == 2, 0.12, 0))" 2 0.06 0.4 1 1 0.4 0.15 1.5 "Blue Portal Hum, Closed Off"
+mk hum_orange_closed "if(h == 1, 1, if(h == 2, 0.25, if(h == 3, 0.06, 0)))" 2 0.08 0.4 1 1 0.4 0.15 1.5 "Orange Portal Hum, Closed Off"
+
+# Levels set by ear after the first renders.
+db() { CALMSYNTH_PATCH=$1.calmsynth $CS set "voice sum" "minimixer output dB" $2 > /dev/null; }
+[ "$MKONLY" = portals ] || { db glass -10; db glass_pluck -2; db pulse 4; }
+[ "$MKONLY" = pluck ] && exit 0
 
 render() {
   CALMSYNTH_PATCH=$1.calmsynth $CS render --out ../build/$1.wav --notes "$2" --png ../build/$1.png 2>&1 | grep loudness
 }
-render glass "C#4+G#4+D#5:2.5"
-render pulse "G#4:0.125 C#5:0.125 D#5:0.125 C#5:0.125 G#4:0.125 C#5:0.125 D#5:0.125 C#5:0.125"
+[ "$MKONLY" = portals ] || render glass "C#4+G#4+D#5:2.5"
+[ "$MKONLY" = portals ] || render pulse "G#4:0.125 C#5:0.125 D#5:0.125 C#5:0.125 G#4:0.125 C#5:0.125 D#5:0.125 C#5:0.125"
 render hum_blue "A2:2"
 render hum_orange "E3:2"
+render hum_blue_closed "A2:2"
+render hum_orange_closed "E3:2"

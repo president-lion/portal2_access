@@ -2,6 +2,10 @@
 H=/e/modgames/portal2/mod/build/hdrun.exe
 P=$(cat /e/modgames/portal2/mod/research/test.pid)
 L=/e/modgames/portal2/testgame/portal2/addons/portal2_access/logs
+# Only drive the test game, and never while the player's own game runs.
+if PG=$(powershell.exe -NoProfile -ExecutionPolicy Bypass -File "$(cygpath -w /e/modgames/portal2/mod/tools/player_game_running.ps1)"); then
+  echo "REFUSED: the player's Portal 2 is running (pid $PG)"; exit 1
+fi
 for k in "$@"; do
   case $k in
     down) $H key $P 0x28;; up) $H key $P 0x26;; left) $H key $P 0x25;; right) $H key $P 0x27;;

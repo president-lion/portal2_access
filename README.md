@@ -52,15 +52,19 @@ of each kind plays, and both drop back while dialogue is on screen:
 
 Things in the chamber, the nearest of each, the same way:
 - Regular cubes: a glass pad (C#4 G#4 D#5), unfiltered, while one is about and you are not holding
-  it. Picking one up blooms the full glass chord.
+  it. While you are close enough and facing it to pick it up, the chord is also plucked in 8th
+  notes. Picking one up blooms the full glass chord.
 - Floor buttons not pressed: a pulse pluck in 16th notes, G# C# D# C#. When one goes down, the
   full chord.
-- Open portals: blue hums softly, orange a little brighter.
+- Open portals: blue hums softly, orange a little brighter. A portal you can walk into now (its
+  partner is open and nothing like glass or a grate is in the way) sounds bright; one that is
+  closed off sounds muffled.
 
 Only things in sight are heard (or seen in the last two seconds, or right next to you), so the
 next room stays quiet until you get there.
 
-The exit elevator gets the objective pad once you pass the exit grill; stepping in resolves it.
+When nothing else is the objective, the pad points at the chamber's exit door once you are in that
+part of the map, then at the exit elevator once you pass the exit grill; stepping in resolves it.
 
 Walking into a wall plays a kick from the wall's side, and again every 0.7 seconds while you keep
 pushing.

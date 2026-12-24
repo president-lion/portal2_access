@@ -169,6 +169,10 @@ IMemAlloc: 5 Free(void*) (verified: `ret 4`; index 4 is the debug Free with `ret
 - Wall bump (bump.cpp): player m_nButtons (IN_FORWARD 8, IN_BACK 16, IN_MOVELEFT 512,
   IN_MOVERIGHT 1024) gives the push direction; a 31x31x32 box at origin+38 swept 6 units that way
   hitting a surface with |normal.z| < 0.7, while m_vecAbsVelocity along it is under 60.
+- Portal reachable (things.cpp): m_hLinkedPortal's m_bActivated, and a MASK_PLAYERSOLID line from
+  the eye that reaches the portal (or stops within 40 units of it). Cube pickup: m_bPickupDisabled.
+- Exit door goal: the prop_testchamber_door nearest the elevator teleport (within 1500), pointed at
+  while the opener trigger exists and the player is within 1500 flat and 600 up/down of it.
 - Exit elevator (objective.cpp): trigger_teleport "*elevator_1_player_teleport" (37 sp maps); the
   step-in trigger_once is the one centred over it; armed once the trigger_once
   "*source_elevator_door_open_trigger" (at the exit grill) is gone. Noclip does not touch triggers;

@@ -24,12 +24,14 @@ struct Item {
     Kind kind;
 };
 
-SynthCue *g_glass = nullptr, *g_glassChord = nullptr, *g_pulse = nullptr, *g_pulseChord = nullptr;
-SynthCue *g_blue = nullptr, *g_orange = nullptr;
+SynthCue *g_glass = nullptr, *g_glassChord = nullptr, *g_glassPluck = nullptr, *g_pulse = nullptr, *g_pulseChord = nullptr;
+SynthCue *g_blue = nullptr, *g_orange = nullptr, *g_blueShut = nullptr, *g_orangeShut = nullptr;
 std::vector<Item> g_items;
 std::unordered_map<void *, bool> g_wasPressed, g_wasHeld;
 double g_lastScan = 0, g_lastTick = 0;
-bool g_glassOn = false, g_pulseOn = false, g_blueOn = false, g_orangeOn = false;
+bool g_pluckOn = false;
+bool g_glassOn = false, g_pulseOn = false, g_blueOn = false, g_orangeOn = false, g_blueShutOn = false, g_orangeShutOn = false;
+int g_blueState = 0, g_orangeState = 0; // 0 none, 1 open to you, 2 closed off
 void *g_pulseAt = nullptr, *g_glassAt = nullptr;
 
 const int kGlassKeys[] = {61, 68, 75}; // C#4 G#4 D#5
@@ -37,6 +39,10 @@ const int kBlueKey = 45, kOrangeKey = 52; // A2, E3
 const SynthStep kPulseSteps[] = {{0.0, 68, 0.7f, 0.06}, {0.125, 73, 0.7f, 0.06}, {0.25, 75, 0.7f, 0.06}, {0.375, 73, 0.7f, 0.06}};
 const SynthStep kPulseChord[] = {{0, 68, 0.8f, 0.5}, {0, 73, 0.8f, 0.5}, {0, 75, 0.8f, 0.5}, {0, 80, 0.7f, 0.5}};
 const SynthStep kGlassChord[] = {{0, 61, 0.8f, 1.2}, {0, 68, 0.8f, 1.2}, {0, 73, 0.8f, 1.2}, {0, 75, 0.8f, 1.2}, {0, 80, 0.7f, 1.2}};
+// The glass chord plucked in 8ths (120 BPM) while the nearest cube can be picked up.
+const SynthStep kPluckSteps[] = {{0.0, 61, 0.7f, 0.1}, {0.0, 68, 0.7f, 0.1}, {0.0, 75, 0.7f, 0.1},
+                                 {0.25, 61, 0.7f, 0.1}, {0.25, 68, 0.7f, 0.1}, {0.25, 75, 0.7f, 0.1}};
+const float kPickupRange = 110, kPickupAngle = 35; // eye to cube centre; degrees off the view
 const float kCubeRange = 1200, kButtonRange = 1200, kPortalRange = 1500;
 const float kDuck = 0.45f;
 
@@ -85,6 +91,21 @@ void Hold(SynthCue *c, bool &on, const int *keys, int n, bool want)
     on = want;
 }
 
+// A portal you could walk into now: its partner is open, and nothing you would bump into (glass,
+// grates, clips) stands between you and it. Otherwise it is closed off.
+bool Reachable(void *portal, const Vec3 &eye, const Vec3 &at)
+{
+    uint32_t h = 0xFFFFFFFF;
+    void *other = EntRead(portal, "m_hLinkedPortal", h) ? EntFromHandle(h) : nullptr;
+    bool otherOpen = false;
+    if (!other || !EntRead(other, "m_bActivated", otherOpen) || !otherOpen) return false;
+    TraceHit hit;
+    if (!TraceLine(eye, at, kMaskPlayerSolid, portal, hit)) return true;
+    if (hit.fraction >= 0.999f) return true;
+    float dx = hit.end.x - at.x, dy = hit.end.y - at.y, dz = hit.end.z - at.z;
+    return dx * dx + dy * dy + dz * dz < 40 * 40;
+}
+
 void Log1(const char *what, void *e, const Where &w)
 {
     char line[200];
@@ -97,8 +118,13 @@ void AllOff()
     Hold(g_glass, g_glassOn, kGlassKeys, 3, false);
     Hold(g_blue, g_blueOn, &kBlueKey, 1, false);
     Hold(g_orange, g_orangeOn, &kOrangeKey, 1, false);
+    Hold(g_blueShut, g_blueShutOn, &kBlueKey, 1, false);
+    Hold(g_orangeShut, g_orangeShutOn, &kOrangeKey, 1, false);
+    g_blueState = g_orangeState = 0;
     if (g_pulseOn) SynthLoopStop(g_pulse);
     g_pulseOn = false;
+    if (g_pluckOn && g_glassPluck) SynthLoopStop(g_glassPluck);
+    g_pluckOn = false;
     g_pulseAt = g_glassAt = nullptr;
 }
 
@@ -108,10 +134,13 @@ void ThingsInit()
 {
     g_glass = SynthLoad("glass");
     g_glassChord = SynthLoad("glass");
+    g_glassPluck = SynthLoad("glass_pluck");
     g_pulse = SynthLoad("pulse");
     g_pulseChord = SynthLoad("pulse");
     g_blue = SynthLoad("hum_blue");
     g_orange = SynthLoad("hum_orange");
+    g_blueShut = SynthLoad("hum_blue_closed");
+    g_orangeShut = SynthLoad("hum_orange_closed");
 }
 
 void ThingsLevelStart()
@@ -132,7 +161,7 @@ void ThingsLevelEnd()
 
 void ThingsTick()
 {
-    if (!g_glass || !g_pulse || !g_blue || !g_orange || !EntsReady()) return;
+    if (!g_glass || !g_pulse || !g_blue || !g_orange || !g_blueShut || !g_orangeShut || !EntsReady()) return;
     double t = Now();
     if (t - g_lastTick < 0.03) return;
     g_lastTick = t;
@@ -151,6 +180,7 @@ void ThingsTick()
     void *held = HeldObject();
     const Item *cube = nullptr, *button = nullptr, *blue = nullptr, *orange = nullptr;
     Where cw = {}, bw = {}, blw = {}, ow = {};
+    Vec3 blueAt = {}, orangeAt = {};
     for (auto &it : g_items) {
         if (EntAt(it.slot) != it.e || !EntCentre(it.e, at)) continue;
         Where w = Locate(eye, pitch, yaw, at);
@@ -199,9 +229,11 @@ void ThingsTick()
             if (orangeOne && (!orange || w.dist < ow.dist)) {
                 orange = &it;
                 ow = w;
+                orangeAt = at;
             } else if (!orangeOne && (!blue || w.dist < blw.dist)) {
                 blue = &it;
                 blw = w;
+                blueAt = at;
             }
             break;
         }
@@ -213,6 +245,23 @@ void ThingsTick()
     if (wantGlass && g_glassAt != cube->e) Log1("cube", cube->e, cw);
     g_glassAt = wantGlass ? cube->e : nullptr;
     Hold(g_glass, g_glassOn, kGlassKeys, 3, wantGlass);
+    // ...and plucked in 8ths while you could pick it up: near, facing it, pickup allowed.
+    bool canPick = false;
+    if (wantGlass && g_glassPluck && !held && cw.dist <= kPickupRange && cw.off <= kPickupAngle) {
+        bool disabled = false;
+        EntRead(cube->e, "m_bPickupDisabled", disabled);
+        canPick = !disabled;
+    }
+    if (canPick) {
+        SynthLevel(g_glassPluck, settings.cubeVolume / 100.0f * duck, cw.pan);
+        if (!g_pluckOn) {
+            SynthLoop(g_glassPluck, kPluckSteps, 6, 0.5, false);
+            Log1("cube in reach", cube->e, cw);
+        }
+    } else if (g_pluckOn) {
+        SynthLoopStop(g_glassPluck);
+    }
+    g_pluckOn = canPick;
     // Floor button: the pulse figure.
     if (button && settings.floorButtonSound) {
         SynthLevel(g_pulse, DistanceLevel(settings.floorButtonVolume / 100.0f, bw.dist, kButtonRange) * duck, bw.pan);
@@ -225,14 +274,33 @@ void ThingsTick()
         g_pulseOn = false;
         g_pulseAt = nullptr;
     }
-    // Portals: a hum each.
-    bool wantBlue = blue && settings.portalSound, wantOrange = orange && settings.portalSound;
-    if (wantBlue) SynthLevel(g_blue, DistanceLevel(settings.portalVolume / 100.0f, blw.dist, kPortalRange) * duck, blw.pan);
-    if (wantOrange) SynthLevel(g_orange, DistanceLevel(settings.portalVolume / 100.0f, ow.dist, kPortalRange) * duck, ow.pan);
-    if (wantBlue != g_blueOn) LogTo("scan.log", wantBlue ? "thing blue portal hum on" : "thing blue portal hum off");
-    if (wantOrange != g_orangeOn) LogTo("scan.log", wantOrange ? "thing orange portal hum on" : "thing orange portal hum off");
-    Hold(g_blue, g_blueOn, &kBlueKey, 1, wantBlue);
-    Hold(g_orange, g_orangeOn, &kOrangeKey, 1, wantOrange);
+    // Portals: a hum each, bright when you can walk into it, muffled when closed off.
+    int blueState = blue && settings.portalSound ? (Reachable(blue->e, eye, blueAt) ? 1 : 2) : 0;
+    int orangeState = orange && settings.portalSound ? (Reachable(orange->e, eye, orangeAt) ? 1 : 2) : 0;
+    if (blueState) {
+        float lv = DistanceLevel(settings.portalVolume / 100.0f, blw.dist, kPortalRange) * duck;
+        SynthLevel(blueState == 1 ? g_blue : g_blueShut, lv, blw.pan);
+    }
+    if (orangeState) {
+        float lv = DistanceLevel(settings.portalVolume / 100.0f, ow.dist, kPortalRange) * duck;
+        SynthLevel(orangeState == 1 ? g_orange : g_orangeShut, lv, ow.pan);
+    }
+    const char *names[] = {"off", "open to you", "closed off"};
+    char line[96];
+    if (blueState != g_blueState) {
+        _snprintf_s(line, _TRUNCATE, "thing blue portal %s", names[blueState]);
+        LogTo("scan.log", line);
+    }
+    if (orangeState != g_orangeState) {
+        _snprintf_s(line, _TRUNCATE, "thing orange portal %s", names[orangeState]);
+        LogTo("scan.log", line);
+    }
+    g_blueState = blueState;
+    g_orangeState = orangeState;
+    Hold(g_blue, g_blueOn, &kBlueKey, 1, blueState == 1);
+    Hold(g_blueShut, g_blueShutOn, &kBlueKey, 1, blueState == 2);
+    Hold(g_orange, g_orangeOn, &kOrangeKey, 1, orangeState == 1);
+    Hold(g_orangeShut, g_orangeShutOn, &kOrangeKey, 1, orangeState == 2);
 }
 
 } // namespace p2a
