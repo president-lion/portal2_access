@@ -58,6 +58,12 @@ bool OnKeyDown(int vk, bool repeat)
     case VK_F1:
         if (!repeat) NavSayFacing();
         return true;
+    case 'N':
+        if (!repeat && !shift && NavInLevel()) {
+            ObjectiveLocate();
+            return true;
+        }
+        return false;
     case VK_HOME:
         if (!repeat && !shift && NavInLevel()) {
             ObjectiveSayWhere();

@@ -94,7 +94,8 @@ The chamber sign is read when the map switches it on, as you come to it, not whe
 
 All three cues are synthesized live by CalmSynth's engine (`cuesynth.dll`), from the patches
 `sounds\turn.calmsynth`, `sounds\look.calmsynth` and `sounds\objective.calmsynth`, `sounds\bell.calmsynth`, `sounds\beat.calmsynth`, `sounds\door.calmsynth`, `sounds\glass.calmsynth`, `sounds\pulse.calmsynth`, `sounds\hum_blue.calmsynth`, `sounds\hum_orange.calmsynth`, `sounds\kick.calmsynth`; edit those with CalmSynth to change the sound. A
-`sounds\turn.wav` replaces the turn blip with a recording. Without cuesynth.dll the turn blip falls
+`sounds\locate.calmsynth` (N) is StaticMaster's Acoustic Guitar CL from the Static Master Expansion,
+with its bend range set to an octave. A `sounds\turn.wav` replaces the turn blip with a recording. Without cuesynth.dll the turn blip falls
 back to a built-in one and the look tone is silent.
 
 Each of these can be switched off in the Ctrl+M settings, which are kept in
@@ -108,6 +109,7 @@ screen too.
 | --- | --- |
 | F1 | Say facing (compass and degrees) and how far up or down you look |
 | Home | Say what the objective pad points at, how far, which way and how high |
+| N | Play an acoustic guitar note at the pad's note, from where the objective is |
 | F | Surface scan: plain vs portalable, swept round you |
 | Shift+Up / Shift+Down | Look up / down in 45 degree steps (level, 45, straight) |
 | F2 | Caption history: back one line per press |

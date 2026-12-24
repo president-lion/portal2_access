@@ -21,6 +21,7 @@ namespace {
 
 SynthCue *g_pad = nullptr;
 SynthCue *g_bell = nullptr; // struck with the resolved chord
+SynthCue *g_locate = nullptr; // N: an acoustic guitar note at the pad's note and place
 
 // One held note on the look tone's scale: A4 bent by the height of the objective as the look tone is
 // bent by where you look (up to an octave at straight up or down). When your look tone matches the
@@ -482,6 +483,7 @@ void ObjectiveInit()
 {
     g_pad = SynthLoad("objective");
     g_bell = SynthLoad("bell");
+    g_locate = SynthLoad("locate");
 }
 
 void ObjectiveLevelStart()
@@ -619,6 +621,29 @@ void ObjectiveSayWhere()
         _snprintf_s(line, _TRUNCATE, "%s: %.0f metres %s.", g_whereWhat, metres, dir);
     line[0] = (char)toupper((unsigned char)line[0]);
     Speak(line);
+}
+
+void ObjectiveLocate()
+{
+    Vec3 eye;
+    float pitch, yaw;
+    if (!g_locate || !g_whereWhat || !EntPlayerEye(eye) || !NavGetAngles(pitch, yaw)) {
+        Speak("No objective right now.");
+        return;
+    }
+    Where w = Locate(eye, pitch, yaw, g_whereAt);
+    float bend = atan2f(w.dz, w.flat) * kDegrees / 89.0f; // the pad's note
+    bend = bend < -1 ? -1 : bend > 1 ? 1 : bend;
+    // Behind you a little softer, so front and back differ in stereo.
+    float level = settings.objectiveVolume / 100.0f * (w.off > 90 ? 0.6f : 1.0f);
+    SynthBend(g_locate, bend);
+    SynthLevel(g_locate, level, w.pan);
+    const SynthStep step[] = {{0, kAimKey, 0.9f, 1.2}};
+    SynthLoop(g_locate, step, 1, 1.5, true);
+    char line[128];
+    _snprintf_s(line, _TRUNCATE, "objective locate: %s, pan %.2f, %.0f degrees up, %.0f off", g_whereWhat, w.pan,
+                atan2f(w.dz, w.flat) * kDegrees, w.off);
+    LogTo("scan.log", line);
 }
 
 } // namespace p2a

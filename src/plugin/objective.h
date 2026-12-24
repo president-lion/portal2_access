@@ -8,6 +8,8 @@ namespace p2a {
 void ObjectiveInit();
 // Home: says what the objective pad is playing for and where it is from you.
 void ObjectiveSayWhere();
+// N: an acoustic guitar note at the pad's note, from where the objective is.
+void ObjectiveLocate();
 void ObjectiveSetMap(const char *map); // at LevelInit
 void ObjectiveLevelStart();
 void ObjectiveLevelEnd();
