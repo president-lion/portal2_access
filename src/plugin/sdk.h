@@ -58,6 +58,7 @@ constexpr int Panel_IsKeyBoardInputEnabled = 33;
 constexpr int Panel_IsMouseInputEnabled = 34;
 constexpr int Panel_GetName = 36;
 constexpr int Panel_GetClassName = 37;
+constexpr int Panel_SendMessage = 38;   // (VPANEL, KeyValues*, VPANEL from), delivered at once
 constexpr int Panel_RequestInfo = 47;
 constexpr int Panel_GetCurrentKeyFocus = 51;
 constexpr int Panel_IsEnabled = 56;

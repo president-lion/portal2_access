@@ -422,8 +422,21 @@ VPANEL FooterPanel()
     return 0;
 }
 
+// The Robot Enrichment screen is mouse-driven: its BACK button can't get keyboard focus and the
+// game ignores Escape there, so the mod presses that button on Escape.
+VPANEL EconCloseButton(VPANEL win)
+{
+    if (!win || !ClassIs(win, "CPortal2EconUI")) return 0;
+    VPANEL b = FindChild(win, "CloseButton");
+    return b && PanelReallyVisible(b) && PanelEnabled(b) ? b : 0;
+}
+
 std::string FooterHints(VPANEL win = 0)
 {
+    if (VPANEL close = EconCloseButton(win)) {
+        std::string t = U8(PanelText(close));
+        return std::string(str::KeyEscape) + ": " + (t.empty() ? "BACK" : t);
+    }
     VPANEL f = FooterPanel();
     if (!f || !PanelReallyVisible(f)) return std::string();
     std::vector<std::string> parts;
@@ -645,6 +658,18 @@ void MenuTick()
             MenuDump("top changed");
         }
     }
+}
+
+bool MenuEscape()
+{
+    if (!GameUIVisible()) return false;
+    VPANEL focus = FocusPanel();
+    VPANEL win = focus ? WindowOf(focus) : 0;
+    VPANEL close = EconCloseButton(win);
+    if (!close) return false;
+    Log("escape: pressing econ CloseButton");
+    PanelSendMessage(close, "PressButton");
+    return true;
 }
 
 } // namespace p2a

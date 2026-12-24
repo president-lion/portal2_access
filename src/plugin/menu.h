@@ -8,5 +8,7 @@ void MenuTick();
 void MenuDump(const char *reason);
 // Speaks everything readable on the current screen, top to bottom.
 void MenuReadScreen();
+// Escape was pressed: handles windows where the game ignores it. Returns true if handled.
+bool MenuEscape();
 
 } // namespace p2a

@@ -37,6 +37,7 @@ struct WindowTitle {
 constexpr WindowTitle WindowTitles[] = {
     {"MainMenu", "Main menu"},
     {"InGameMainMenu", "Paused"},
+    {"portal2_econ_ui", "Robot Enrichment"},
     {"LoadingProgress", "Loading"},
     {"SinglePlayer", "Single player"},
     {"Options", "Options"},

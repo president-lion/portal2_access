@@ -93,6 +93,14 @@ static void FreeGameMem(void *p)
     if (p && g.memAlloc) vcall<void, void *>(g.memAlloc, vt::MemAlloc_Free, p);
 }
 
+void PanelSendMessage(VPANEL p, const char *msg)
+{
+    if (!p || !g.panel || !g.kvSystem) return;
+    KeyValuesRaw kv = {};
+    SetKeyName(&kv, msg);
+    vcall<void, VPANEL, KeyValuesRaw *, VPANEL>(g.panel, vt::Panel_SendMessage, p, &kv, 0);
+}
+
 std::wstring PanelText(VPANEL p)
 {
     if (!p || !g.panel || !g.kvSystem) return std::wstring();

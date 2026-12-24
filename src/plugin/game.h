@@ -32,6 +32,8 @@ void PanelSize(VPANEL p, int &w, int &h);
 bool PanelReallyVisible(VPANEL p);
 // Label / TextEntry text via RequestInfo("GetText"); empty when the panel has none.
 std::wstring PanelText(VPANEL p);
+// Sends a VGUI message with no arguments, such as "PressButton".
+void PanelSendMessage(VPANEL p, const char *msg);
 VPANEL RootPanel();
 VPANEL GameUIPanel();
 VPANEL FocusPanel();

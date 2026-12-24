@@ -26,7 +26,7 @@ Everything learned about Portal 2's engine for this mod. Build: PatchVersion 2.0
 
 IPanel (VPanelWrapper, 67 entries), checked by disassembling the vtable: 0 dtor, 3 GetPos, 5 GetSize,
 9 GetZPos, 10 GetAbsPos, 15 IsVisible, 17 GetChildCount, 18 GetChild, 20 GetParent, 23 HasParent,
-24 IsPopup, 33 IsKeyBoardInputEnabled, 36 GetName, 37 GetClassName, 41 PaintTraverse, 47 RequestInfo,
+24 IsPopup, 33 IsKeyBoardInputEnabled, 36 GetName, 37 GetClassName, 38 SendMessage, 41 PaintTraverse, 47 RequestInfo,
 55 GetPanel, 56 IsEnabled. Matches the AlliedModders hl2sdk `portal2` branch header.
 
 IInput: 4 GetFocus, 6 GetMouseOver, 19 GetAppModalSurface (header order; GetFocus confirmed in game).
@@ -77,6 +77,19 @@ IMemAlloc: 5 Free(void*) (verified: `ret 4`; index 4 is the debug Free with `ret
   moves, so list announcements wait 0.15 s and later detail changes must hold for 0.25 s.
 - Dropdowns cycle with Left, Right and Enter; there is no flyout on PC.
 - When the game window loses activation, focus drops to 0 and comes back; the reader ignores 0.
+- Video and Advanced Video (client.dll OnKeyCodePressed, vtable slot 93): controller A or Y applies the
+  changes and closes, B (Escape) asks to discard them, X resets to defaults. Enter is taken by the focused
+  setting, so on the keyboard the apply is only the footer button.
+- Key codes in BaseModUI handlers: 0x72 KEY_XBUTTON_A, 0x73 B, 0x74 X, 0x75 Y. The frame's
+  OnKeyCodeTyped turns Enter and Space into A and Escape into B.
+
+## Robot Enrichment (econ UI)
+
+- `CPortal2EconUI` ("portal2_econ_ui", resource/ui/econui.res) is a mouse UI outside BaseModUI. Without
+  a Steam connection, keyboard focus sits on NoSteamBackgroundImage, the game ignores Escape, and the
+  CExButtons (StoreButton, BackpackButton, CloseButton "BACK") can't be reached with keys.
+- The mod presses CloseButton on Escape by sending it the vgui message "PressButton" through
+  IPanel::SendMessage (hand-built KeyValues, delivered at once). Tested: back to the main menu.
 
 ## Testing without disturbing the player
 

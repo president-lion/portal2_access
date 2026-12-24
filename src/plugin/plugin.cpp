@@ -88,7 +88,7 @@ struct KeyState {
     int vk;
     bool down;
 };
-KeyState g_keys[] = {{VK_F3, false}, {VK_F4, false}};
+KeyState g_keys[] = {{VK_F3, false}, {VK_F4, false}, {VK_ESCAPE, false}};
 
 void PollKeys()
 {
@@ -103,6 +103,7 @@ void PollKeys()
         bool d = (GetAsyncKeyState(k.vk) & 0x8000) != 0;
         if (d && !k.down && !ctrl && !alt) {
             if (k.vk == VK_F3) RepeatLast();
+            if (k.vk == VK_ESCAPE && !shift) MenuEscape();
             if (k.vk == VK_F4) {
                 if (shift)
                     MenuDump("key");
@@ -154,6 +155,8 @@ void PollInbox()
             MenuDump("test");
         else if (line == "screen")
             MenuReadScreen();
+        else if (line == "escape")
+            MenuEscape();
         else if (line == "repeat")
             RepeatLast();
         else if (line.rfind("cmd ", 0) == 0)
