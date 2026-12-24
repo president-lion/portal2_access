@@ -336,7 +336,7 @@ void ThingsTick()
         SynthLevel(orangeState == 1 ? g_orange : g_orangeShut, lv, ow.pan);
     }
     const char *names[] = {"off", "open to you", "closed off"};
-    char line[96];
+    char line[256];
     if (blueState != g_blueState) {
         _snprintf_s(line, _TRUNCATE, "thing blue portal %s", names[blueState]);
         LogTo("scan.log", line);
@@ -370,7 +370,8 @@ void ThingsTick()
             SynthLevel(x.cue, settings.portalVolume / 100.0f * duck, tw.pan);
             if (!x.on) {
                 SynthLoop(x.cue, x.steps, 2, 0.5, false);
-                _snprintf_s(line, _TRUNCATE, "thing %s portal lined up, pan %.2f", x.name, tw.pan);
+                _snprintf_s(line, _TRUNCATE, "thing %s portal lined up, pan %.2f, toward %.0f %.0f %.0f, portal %.0f %.0f %.0f, eye %.0f %.0f, yaw %.0f",
+                            x.name, tw.pan, toward.x, toward.y, toward.z, x.at.x, x.at.y, x.at.z, eye.x, eye.y, yaw);
                 LogTo("scan.log", line);
             }
         } else if (x.on) {
