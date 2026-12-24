@@ -53,3 +53,7 @@ render hum_blue "A2:2"
 render hum_orange "E3:2"
 render hum_blue_closed "A2:2"
 render hum_orange_closed "E3:2"
+
+# guitar.calmsynth (switches) was made from door.calmsynth: LP cutoff 24 res 0.15, filter env decay 0.35
+# depth 60, amp decay 0.9 release 0.25, reverb mix 0.18 decay 1.2, table
+# "if(h <= 40, sin(pi * h * 0.18) ^ 2 / h, 0)", voice sum +8 dB.

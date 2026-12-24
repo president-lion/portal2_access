@@ -13,6 +13,7 @@
 #include <stdio.h>
 #include <string.h>
 #include <unordered_map>
+#include <algorithm>
 #include <vector>
 
 namespace p2a {
@@ -25,6 +26,8 @@ struct Marker {
     int slot;
     void *e;
     Kind kind;
+    int note = 0;    // switches: its note in the F major scale, by its place among the switches near it
+    double lag = 0;  // switches: where in the beat it plucks, so several roll one after another
 };
 
 // Doors the story asks you through that are not chamber doors: marked from when a scene starts (a
@@ -46,6 +49,14 @@ struct State {
 };
 
 SynthCue *g_beat = nullptr, *g_door = nullptr;
+// Switches: a guitar pluck each, all heard at once, each on its own note.
+const int kMaxSwitches = 6;
+struct SwitchVoice {
+    SynthCue *cue = nullptr;
+    void *e = nullptr; // the switch it plays for
+    int note = 0;
+};
+SwitchVoice g_sw[kMaxSwitches];
 SynthCue *g_reach = nullptr; // F6 eighths over the beat while something can be used from where you stand
 bool g_reachOn = false;
 char g_map[64] = "";
@@ -82,6 +93,54 @@ bool Contains(const char *hay, const char *needle)
     return false;
 }
 
+// Switches (pedestal and wall buttons) in one place get F G A Bb C D E F... in name order: they are
+// grouped when within kSwitchGroup of another switch of the group.
+const float kSwitchGroup = 700;
+const int kScale[] = {65, 67, 69, 70, 72, 74, 76, 77, 79, 81, 82, 84};
+
+bool IsSwitch(Kind k) { return k == PropButton || k == FuncButton; }
+
+void NumberSwitches()
+{
+    std::vector<Marker *> sw;
+    for (auto &m : g_markers)
+        if (IsSwitch(m.kind)) sw.push_back(&m);
+    std::sort(sw.begin(), sw.end(), [](Marker *a, Marker *b) {
+        int c = strcmp(EntName(a->e), EntName(b->e));
+        return c != 0 ? c < 0 : a->slot < b->slot;
+    });
+    size_t n = sw.size();
+    std::vector<Vec3> at(n);
+    std::vector<int> group(n, -1);
+    for (size_t i = 0; i < n; i++)
+        if (!EntCentre(sw[i]->e, at[i])) at[i] = {1e9f, 1e9f, 1e9f};
+    int groups = 0;
+    for (size_t i = 0; i < n; i++) {
+        if (group[i] >= 0) continue;
+        group[i] = groups;
+        std::vector<size_t> todo = {i};
+        while (!todo.empty()) {
+            size_t a = todo.back();
+            todo.pop_back();
+            for (size_t b = 0; b < n; b++) {
+                if (group[b] >= 0) continue;
+                float dx = at[a].x - at[b].x, dy = at[a].y - at[b].y, dz = at[a].z - at[b].z;
+                if (dx * dx + dy * dy + dz * dz < kSwitchGroup * kSwitchGroup) {
+                    group[b] = groups;
+                    todo.push_back(b);
+                }
+            }
+        }
+        groups++;
+    }
+    std::vector<int> count(groups, 0);
+    for (size_t i = 0; i < n; i++) {
+        int k = count[group[i]]++;
+        sw[i]->note = kScale[k % 12];
+        sw[i]->lag = (k % 4) * 0.125;
+    }
+}
+
 void Scan()
 {
     g_markers.clear();
@@ -114,6 +173,7 @@ void Scan()
         else if (!strcmp(c, "prop_testchamber_door"))
             g_markers.push_back({i, e, Door});
     }
+    NumberSwitches();
 }
 
 
@@ -170,6 +230,66 @@ void StopBeat()
     StopReach();
 }
 
+float Level(int setting, float dist, float range, float duck = kDuck);
+
+SynthCue *RunningSwitch()
+{
+    for (auto &v : g_sw)
+        if (v.e) return v.cue;
+    return nullptr;
+}
+
+void StopSwitches()
+{
+    for (auto &v : g_sw) {
+        if (v.e) SynthLoopStop(v.cue);
+        v.e = nullptr;
+    }
+}
+
+// Plays the given switches (nearest first, at most kMaxSwitches), stopping voices no longer wanted.
+void PlaySwitches(const std::vector<std::pair<const Marker *, Where>> &want)
+{
+    for (auto &v : g_sw) {
+        if (!v.e) continue;
+        bool keep = false;
+        for (auto &w : want)
+            if (w.first->e == v.e && w.first->note == v.note) keep = true;
+        if (!keep) {
+            SynthLoopStop(v.cue);
+            v.e = nullptr;
+        }
+    }
+    for (auto &w : want) {
+        SwitchVoice *voice = nullptr;
+        for (auto &v : g_sw)
+            if (v.e == w.first->e) voice = &v;
+        if (!voice) {
+            for (auto &v : g_sw)
+                if (!v.e && v.cue) {
+                    voice = &v;
+                    break;
+                }
+            if (!voice) continue;
+            int n = w.first->note;
+            double lag = w.first->lag;
+            SynthStep steps[4] = {{lag, n, 0.85f, 0.2}, {lag + 0.5, n, 0.75f, 0.2}, {lag + 1.0, n, 0.85f, 0.2},
+                                  {lag + 1.5, n, 0.75f, 0.2}};
+            SynthCue *sync = RunningSwitch();
+            if (!sync && g_beatOn) sync = g_beat;
+            voice->e = w.first->e;
+            voice->note = n;
+            SynthLevel(voice->cue, Level(settings.interactVolume, w.second.dist, kInteractRange), w.second.pan);
+            SynthLoop(voice->cue, steps, 4, kBeatLength, false, sync);
+            char line[160];
+            _snprintf_s(line, _TRUNCATE, "marker switch: \"%s\" note %d lag %.3f dist %.0f pan %.2f", EntName(w.first->e), n, lag,
+                        w.second.dist, w.second.pan);
+            LogTo("scan.log", line);
+        }
+        SynthLevel(voice->cue, Level(settings.interactVolume, w.second.dist, kInteractRange), w.second.pan);
+    }
+}
+
 void StopDoor()
 {
     if (g_doorOn) SynthLoopStop(g_door);
@@ -183,7 +303,7 @@ void Log1(const char *what, const Marker &m, const Where &w)
     LogTo("scan.log", line);
 }
 
-float Level(int setting, float dist, float range, float duck = kDuck)
+float Level(int setting, float dist, float range, float duck)
 {
     float v = setting / 100.0f;
     v *= 0.2f + 0.8f * (1 - dist / range);
@@ -198,6 +318,7 @@ void MarkersInit()
     g_beat = SynthLoad("beat");
     g_door = SynthLoad("door");
     g_reach = SynthLoad("beat");
+    for (auto &v : g_sw) v.cue = SynthLoad("guitar");
 }
 
 void MarkersSetMap(const char *map) { strncpy_s(g_map, map ? map : "", _TRUNCATE); }
@@ -211,6 +332,7 @@ void MarkersLevelStart()
 void MarkersLevelEnd()
 {
     StopBeat();
+    StopSwitches();
     StopDoor();
     g_markers.clear();
     g_state.clear();
@@ -263,6 +385,7 @@ void MarkersTick()
     g_lastTick = t;
     if (!NavInLevel() || GameUIVisible()) {
         StopBeat();
+        StopSwitches();
         StopDoor();
         return;
     }
@@ -275,7 +398,8 @@ void MarkersTick()
     if (!EntPlayerEye(eye) || !NavGetAngles(pitch, yaw)) return;
     const Marker *beat = nullptr, *door = nullptr;
     bool inReach = false;
-    Where bw = {}, dw = {};
+    Where bw = {}, dw = {}, rw = {};
+    std::vector<std::pair<const Marker *, Where>> switches;
     for (auto &m : g_markers) {
         State &st = g_state[m.e];
         if (EntAt(m.slot) != m.e) continue;
@@ -335,8 +459,13 @@ void MarkersTick()
                 dw = w;
             }
         } else {
-            if (w.dist <= kUseRange && w.off <= 60) inReach = true;
-            if (w.dist < kInteractRange && Heard(m.e, eye, at, w.dist) && (!beat || w.dist < bw.dist)) {
+            if (w.dist <= kUseRange && w.off <= 60 && (!inReach || w.dist < rw.dist)) {
+                inReach = true;
+                rw = w;
+            }
+            if (IsSwitch(m.kind)) {
+                if (w.dist < kInteractRange && Heard(m.e, eye, at, w.dist)) switches.push_back({&m, w});
+            } else if (w.dist < kInteractRange && Heard(m.e, eye, at, w.dist) && (!beat || w.dist < bw.dist)) {
                 beat = &m;
                 bw = w;
             }
@@ -344,21 +473,33 @@ void MarkersTick()
     }
     if (beat && settings.interactSound) {
         SynthLevel(g_beat, Level(settings.interactVolume, bw.dist, kInteractRange), bw.pan);
-        if (!g_beatOn) SynthLoop(g_beat, kBeatSteps, 4, kBeatLength, false);
+        if (!g_beatOn) SynthLoop(g_beat, kBeatSteps, 4, kBeatLength, false, RunningSwitch());
         if (g_beatOn != beat->e) Log1("beat", *beat, bw);
         g_beatOn = beat->e;
         g_beatPan = bw.pan;
-        if (inReach) {
-            SynthLevel(g_reach, Level(settings.interactVolume, bw.dist, kInteractRange) * 0.8f, bw.pan);
-            if (!g_reachOn) {
-                SynthLoop(g_reach, kReachSteps, 8, kBeatLength, false, g_beat);
-                LogTo("scan.log", "marker in reach");
-            }
-            g_reachOn = true;
-        } else
-            StopReach();
+    } else if (g_beatOn) {
+        SynthLoopStop(g_beat);
+        g_beatOn = nullptr;
+    }
+    std::sort(switches.begin(), switches.end(), [](const std::pair<const Marker *, Where> &a, const std::pair<const Marker *, Where> &b) {
+        return a.second.dist < b.second.dist;
+    });
+    if (switches.size() > kMaxSwitches) switches.resize(kMaxSwitches);
+    if (settings.interactSound)
+        PlaySwitches(switches);
+    else
+        StopSwitches();
+    // F6 eighths over it all while something can be used from where you stand.
+    SynthCue *grid = g_beatOn ? g_beat : RunningSwitch();
+    if (inReach && grid && settings.interactSound) {
+        SynthLevel(g_reach, Level(settings.interactVolume, rw.dist, kInteractRange) * 0.8f, rw.pan);
+        if (!g_reachOn) {
+            SynthLoop(g_reach, kReachSteps, 8, kBeatLength, false, grid);
+            LogTo("scan.log", "marker in reach");
+        }
+        g_reachOn = true;
     } else
-        StopBeat();
+        StopReach();
     if (door && settings.doorSound) {
         SynthLevel(g_door, Level(settings.doorVolume, dw.dist, kDoorRange, 0.8f), dw.pan);
         if (!g_doorOn) SynthLoop(g_door, kDoorSteps, 2, kDoorLength, false);

@@ -43,8 +43,11 @@ same way, such as getting out of the container after Wheatley's "I'll meet you u
 
 Smaller objectives have their own sounds, from their direction and louder nearer; only the nearest
 of each kind plays, and both drop back while dialogue is on screen:
-- Things to use (pedestal and wall buttons, cores you can pick up): a plucked bell beat at 120 BPM,
-  F4 F5 F4 F5. Pressing Use on it stops the beat and rings the completion bell. A pedestal button
+- Switches (pedestal and wall buttons): a guitar-like pluck at 120 BPM, every switch in the area at
+  once, each on its own note: the switches in one place, in name order, get F, G, A, B flat, C and
+  on up the scale, and roll one after another within the beat.
+- Cores you can pick up: a plucked bell beat at 120 BPM, F4 F5 F4 F5.
+- For both: Pressing Use on it stops the beat and rings the completion bell. A pedestal button
   comes back once it pops up again. While one is in reach from where you stand and you face it,
   an F6 bell plays eighth notes over the beat.
 - Open test chamber doors: a soft "da da" pluck. Walking through rings the completion bell. The
