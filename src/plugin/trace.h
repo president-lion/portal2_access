@@ -13,7 +13,11 @@ struct TraceHit {
     Vec3 end;
     Vec3 normal;
     void *entity;   // what was hit (the world entity for brushes)
+    int contents;
+    unsigned short surfaceFlags; // SURF_*: 0x20 no portal, 0x4 sky
+    bool startSolid;
 };
+const unsigned kMaskShotPortal = 0x1 | 0x4000 | 0x2 | 0x2000000; // MASK_SHOT_PORTAL: what a portal shot hits
 
 // Masks (Source contents flags).
 const unsigned kMaskSolid = 0x1 | 0x4000 | 0x2 | 0x2000000 | 0x8;               // MASK_SOLID

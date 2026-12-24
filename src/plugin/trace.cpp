@@ -107,6 +107,9 @@ bool Trace(const Vec3 &a, const Vec3 &b, const Vec3 *half, unsigned mask, void *
     out.end = tr.endpos;
     out.normal = tr.normal;
     out.entity = tr.ent;
+    out.contents = tr.contents;
+    out.surfaceFlags = tr.surfaceFlags;
+    out.startSolid = tr.startsolid;
     return true;
 }
 

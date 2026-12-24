@@ -19,6 +19,7 @@
 #include "things.h"
 #include "trace.h"
 #include "bump.h"
+#include "sonar.h"
 #include <stdio.h>
 #include <string.h>
 #include <string>
@@ -223,6 +224,7 @@ void Tick()
         MarkersTick();
         ThingsTick();
         BumpTick();
+        SonarTick();
     } __except (EXCEPTION_EXECUTE_HANDLER) {
         static int crashes = 0;
         if (crashes++ < 5) Log("tick: exception 0x%08lx caught", GetExceptionCode());
@@ -254,6 +256,7 @@ public:
         ThingsInit();
         TraceInit();
         BumpInit();
+        SonarInit();
         MenuInit();
         InstallHook();
         if (!HasLaunchFlag("-p2a_nopaintcap")) PaintCapInstall();
@@ -305,6 +308,7 @@ public:
         ObjectiveLevelEnd();
         MarkersLevelEnd();
         ThingsLevelEnd();
+        SonarStop();
     }
     void ClientFullyConnect(void *) override {}
     void ClientActive(void *) override

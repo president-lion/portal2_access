@@ -28,6 +28,8 @@ const IntEntry kInts[] = {
     {"floor_button_volume", &Settings::floorButtonVolume, 0, 100},
     {"portal_volume", &Settings::portalVolume, 0, 100},
     {"wall_bump_volume", &Settings::wallBumpVolume, 0, 100},
+    {"surface_scan_volume", &Settings::sonarVolume, 0, 100},
+    {"surface_scan_speed", &Settings::sonarSpeed, 0, 100},
 };
 const Entry kEntries[] = {
     {"subtitles", &Settings::subtitles},

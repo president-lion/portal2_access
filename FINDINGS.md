@@ -166,6 +166,12 @@ IMemAlloc: 5 Free(void*) (verified: `ret 4`; index 4 is the debug Free with `ret
   called __fastcall with a Ray_t of four 16-byte aligned vectors, a filter object whose vtable is
   ShouldHitEntity, GetTraceType. Box traces set extents and isRay false. Heard(): a thing is heard when
   a MASK_VISIBLE line from the eye reaches it (or stops within 40 units: portals on walls).
+- Surface scan (sonar.cpp): TraceLine with MASK_SHOT_PORTAL (solid, moveable, window, monster;
+  grates let portal shots through). Portalable = hit entity is the world (slot 0), surface flags
+  lack SURF_NOPORTAL 0x20 and SURF_SKY 0x4, contents lack CONTENTS_WINDOW. CGameTrace surface flags
+  at csurface_t+6. Checked on sp_a1_intro4 by firing the gun along scan directions: plain gave no
+  portal, portalable gave one. F is bound to +mouse_menu by default (co-op only); the mod reads the
+  key, the bind still runs.
 - Wall bump (bump.cpp): player m_nButtons (IN_FORWARD 8, IN_BACK 16, IN_MOVELEFT 512,
   IN_MOVERIGHT 1024) gives the push direction; a 31x31x32 box at origin+38 swept 6 units that way
   hitting a surface with |normal.z| < 0.7, while m_vecAbsVelocity along it is under 60.

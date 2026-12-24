@@ -39,10 +39,14 @@ mk hum_orange_closed "if(h == 1, 1, if(h == 2, 0.25, if(h == 3, 0.06, 0)))" 2 0.
 
 # A xylophone bar for "lined up to enter a portal": bar partials near 1, 3 and 6, hard and short.
 [ "$MKONLY" = portals ] || mk xylo "if(h == 1, 1, if(h == 3, 0.4, if(h == 6, 0.12, if(h == 10, 0.04, 0))))" 1 0 0.001 0.22 0 0.12 0.18 1.0 "Portal Xylophone"
+# Surface scan (F): a dark, metallic held lead for plain surfaces and a bright electrical buzz for
+# portalable ones.
+[ "$MKONLY" = portals ] || mk sonar_dark "if(h <= 9, if(h % 2 == 1, 1 / h, 0.25 / h), 0)" 2 0.12 0.02 1 1 0.06 0.12 1.0 "Surface Scan Plain"
+[ "$MKONLY" = portals ] || mk sonar_buzz "if(h <= 48, 1 / h ^ 0.75, 0)" 3 0.35 0.01 1 1 0.05 0.08 0.8 "Surface Scan Portalable"
 # Levels set by ear after the first renders.
 db() { CALMSYNTH_PATCH=$1.calmsynth $CS set "voice sum" "minimixer output dB" $2 > /dev/null; }
-[ "$MKONLY" = portals ] || { db glass -10; db glass_pluck 0; db pulse 4; db xylo 6; }
-{ [ "$MKONLY" = pluck ] || [ "$MKONLY" = xylo ]; } && exit 0
+[ "$MKONLY" = portals ] || { db glass -10; db glass_pluck 0; db pulse 4; db xylo 6; db sonar_buzz -6; }
+{ [ "$MKONLY" = pluck ] || [ "$MKONLY" = xylo ] || [ "$MKONLY" = sonar ]; } && exit 0
 
 render() {
   CALMSYNTH_PATCH=$1.calmsynth $CS render --out ../build/$1.wav --notes "$2" --png ../build/$1.png 2>&1 | grep loudness

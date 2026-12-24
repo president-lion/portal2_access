@@ -76,6 +76,13 @@ door in sight that you have not been through yet; when no door is in sight, the 
 have no gun yet; else the chamber's exit door once you are in its part of the map. After the exit
 grill it points at the exit elevator; stepping in resolves it.
 
+F runs the surface scan: a beam sweeps once all the way round you, clockwise from front left, at
+the height you are looking (look up or down during the scan to change it). Plain surfaces play a
+dark metallic lead; portalable surfaces switch it to a bright electrical buzz for as long as the beam
+is on them. It is louder the nearer the surface, softer behind you, and everything is placed
+relative to the way you faced when you pressed F. F again stops it. Its volume and speed (8 seconds
+a turn at 0 %, 1.5 seconds at 100 %) are in Ctrl+M.
+
 Walking into a wall plays a kick from the wall's side, and again every 0.7 seconds while you keep
 pushing.
 

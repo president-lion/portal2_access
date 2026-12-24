@@ -5,6 +5,7 @@
 #include "modmenu.h"
 #include "nav.h"
 #include "markers.h"
+#include "sonar.h"
 #include "speech.h"
 #include <windows.h>
 
@@ -89,6 +90,7 @@ LRESULT CALLBACK Proc(HWND h, UINT m, WPARAM w, LPARAM l)
                     bool mods = Down(VK_SHIFT) || Down(VK_CONTROL) || Down(VK_MENU);
                     NavLookKey((int)w, true, mods);
                     if (!mods) MarkersKey((int)w);
+                    if (!mods) SonarKey((int)w);
                 }
                 g_swallowChar = eat;
             } else if (m == WM_KEYUP || m == WM_SYSKEYUP) {

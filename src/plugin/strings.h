@@ -84,6 +84,8 @@ constexpr const char *SetPortal = "Portal hum";
 constexpr const char *SetPortalVolume = "Portal hum volume";
 constexpr const char *SetWallBump = "Wall bump";
 constexpr const char *SetWallBumpVolume = "Wall bump volume";
+constexpr const char *SetSonarVolume = "Surface scan volume";
+constexpr const char *SetSonarSpeed = "Surface scan speed";
 
 // Facing and looking.
 constexpr const char *LookLevel = "level";
