@@ -35,8 +35,9 @@ While you look up or down, a tone plays, higher the further up you look: an octa
 looking straight up, an octave below straight down. It stops a moment after the view settles.
 
 When the game waits for you to stand somewhere or look at something (the painting in the first
-room, the ceiling and floor checks), a pad plays from that direction. Nearer, its filter opens and
-the chord grows: F, then C, G, B flat and a high C when you are there. Looking-only checks count
+room, the ceiling and floor checks), a pad plays from that direction. It is a single note on the
+look tone's scale, set to the height of the objective: when your look tone matches the pad, you are
+looking straight at it. Nearer, its filter opens. Looking-only checks count
 nearer as looking closer to the spot. A few story steps that only have dialogue are marked the
 same way, such as getting out of the container after Wheatley's "I'll meet you up ahead". When the check is done, the pad resolves into F major
 (F A C F A C) with a bell strummed up the same chord, and fades.
@@ -74,7 +75,9 @@ themselves are still heard through glass, muffled.
 When nothing else is the objective, the pad points the way on, in any map: the nearest chamber
 door in sight that you have not been through yet; when no door is in sight, the portal gun if you
 have no gun yet; else the chamber's exit door once you are in its part of the map. After the exit
-grill it points at the exit elevator; stepping in resolves it.
+grill it points at the exit elevator; stepping in resolves it. Once you have the portal gun, the
+exit door is pointed at from anywhere in the map. Home says what the pad is pointing at and where:
+"The exit door: 50 metres ahead left, 3 metres up."
 
 F runs the surface scan: a beam sweeps once all the way round you, clockwise from front left, at
 the height you are looking (look up or down during the scan to change it). Plain surfaces play a
@@ -104,6 +107,8 @@ screen too.
 | Key | What it does |
 | --- | --- |
 | F1 | Say facing (compass and degrees) and how far up or down you look |
+| Home | Say what the objective pad points at, how far, which way and how high |
+| F | Surface scan: plain vs portalable, swept round you |
 | Shift+Up / Shift+Down | Look up / down in 45 degree steps (level, 45, straight) |
 | F2 | Caption history: back one line per press |
 | Shift+F2 | Caption history: forward one line |

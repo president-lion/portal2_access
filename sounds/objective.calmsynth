@@ -22,7 +22,7 @@
       "name": "note",
       "voicing": "per_voice",
       "settings": {
-        "bend range": 2.0,
+        "bend range": 12.0,
         "chord window": 50.0,
         "fade time": 3.0,
         "glide always": false,

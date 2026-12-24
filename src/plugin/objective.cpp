@@ -4,6 +4,8 @@
 #include "log.h"
 #include "nav.h"
 #include "settings.h"
+#include "speech.h"
+#include <ctype.h>
 #include "spatial.h"
 #include "trace.h"
 #include <unordered_set>
@@ -20,13 +22,11 @@ namespace {
 SynthCue *g_pad = nullptr;
 SynthCue *g_bell = nullptr; // struck with the resolved chord
 
-// The chord, lowest first, and how near (0 far, 1 there) each note comes in. A note leaves a little
-// below where it came in, so standing on a threshold does not flicker it.
-const int kKeys[] = {53, 60, 67, 70, 72}; // F3 C4 G4 Bb4 C5
-const float kIn[] = {0.0f, 0.25f, 0.5f, 0.72f, 0.92f};
-const float kHysteresis = 0.04f;
-const int kLayers = 5;
-bool g_on[kLayers] = {};
+// One held note on the look tone's scale: A4 bent by the height of the objective as the look tone is
+// bent by where you look (up to an octave at straight up or down). When your look tone matches the
+// pad, you are looking right at it. The filter still opens as you get nearer.
+const int kAimKey = 69;
+bool g_aimOn = false;
 
 std::vector<int> g_conditions; // entity slots of ai_script_conditions, refreshed every few seconds
 double g_lastScan = 0;
@@ -50,6 +50,8 @@ const ScriptedGoal kGoals[] = {
     {"sp_a1_intro1", "openingwallhitthree01", "*4", {-1232, 4400, 2800}, 140},
 };
 char g_map[64] = "";
+const char *g_whereWhat = nullptr; // the objective being played, for the Home key
+Vec3 g_whereAt = {0, 0, 0};
 struct GoalWatch {
     const ScriptedGoal *goal;
     int triggerSlot = -1;
@@ -133,30 +135,19 @@ void ResolvedOff()
 
 void AllOff()
 {
-    for (int i = 0; i < kLayers; i++)
-        if (g_on[i]) {
-            SynthNoteOff(g_pad, kKeys[i]);
-            g_on[i] = false;
-        }
+    if (g_aimOn) SynthNoteOff(g_pad, kAimKey);
+    g_aimOn = false;
     if (g_resolveUntil) ResolvedOff();
 }
 
 
 void Resolve(double t)
 {
-    // Keys the chord shares (F3, C4, C5) sound on; the others are let go as A3, F4 and A4 come in.
-    bool sounding[128] = {};
-    for (int i = 0; i < kLayers; i++) {
-        if (g_on[i]) sounding[kKeys[i]] = true;
-        g_on[i] = false;
-    }
-    for (int i = 0; i < kLayers; i++) {
-        bool shared = false;
-        for (int j = 0; j < kResolvedCount; j++) shared |= kKeys[i] == kResolved[j];
-        if (sounding[kKeys[i]] && !shared) SynthNoteOff(g_pad, kKeys[i]);
-    }
+    // The aim note glides back to A4, which the chord shares, and the rest of F major comes in.
+    SynthBend(g_pad, 0);
     for (int j = 0; j < kResolvedCount; j++)
-        if (!sounding[kResolved[j]]) SynthNoteOn(g_pad, kResolved[j], 0.75f);
+        if (!(g_aimOn && kResolved[j] == kAimKey)) SynthNoteOn(g_pad, kResolved[j], 0.75f);
+    g_aimOn = false;
     SynthMacro(g_pad, 0, 1.0f);
     g_resolveUntil = t + kResolveHold;
     ObjectiveBell(g_lastPan, settings.objectiveVolume / 100.0f);
@@ -168,6 +159,7 @@ struct Objective {
     int slot = -1;
     void *target = nullptr; // null for a scripted goal: then `at` is where it is
     Vec3 at = {0, 0, 0};
+    const char *what = "the objective";
     float proximity = 0; // units; 0 when only the view counts
     float fov = 360;     // degrees
 };
@@ -194,6 +186,7 @@ bool Active(int slot, Objective &o)
     o.slot = slot;
     o.target = t;
     o.proximity = prox;
+    o.what = prox > 0 ? "the place the game wants you" : "where the game wants you to look";
     o.fov = fov;
     return true;
 }
@@ -298,23 +291,28 @@ bool ElevatorActive(Objective &o)
     o.at = g_elev.at;
     o.proximity = 40;
     o.fov = 360;
+    o.what = "the exit elevator";
     return true;
 }
 
-// Before the exit grill: the chamber's exit door, once you are in its part of the map.
+bool HasGun();
+
+// Before the exit grill: the chamber's exit door, once you are in its part of the map; from any
+// distance once you have the portal gun (the whole chamber is then the puzzle).
 bool ExitDoorActive(Objective &o)
 {
     if (!g_elev.door || g_elev.armed || EntAt(g_elev.doorSlot) != g_elev.door) return false;
     Vec3 c, eye;
     if (!EntCentre(g_elev.door, c) || !EntPlayerEye(eye)) return false;
     float dx = c.x - eye.x, dy = c.y - eye.y;
-    if (dx * dx + dy * dy > 1500.f * 1500.f || fabsf(c.z - eye.z) > 600) return false;
+    if (!HasGun() && (dx * dx + dy * dy > 1500.f * 1500.f || fabsf(c.z - eye.z) > 600)) return false;
     o.cond = g_elev.door;
     o.slot = g_elev.doorSlot;
     o.target = nullptr;
     o.at = c;
     o.proximity = 60;
     o.fov = 360;
+    o.what = "the exit door";
     return true;
 }
 
@@ -396,6 +394,7 @@ bool WayActive(Objective &o)
             o.at = c;
             o.proximity = 60;
             o.fov = 360;
+            o.what = "the portal gun";
             return true;
         }
     }
@@ -430,6 +429,7 @@ bool WayActive(Objective &o)
         o.at = bestAt;
         o.proximity = 60;
         o.fov = 360;
+        o.what = "the portal gun";
         return true;
     }
     if (!best) return ExitDoorActive(o);
@@ -439,6 +439,7 @@ bool WayActive(Objective &o)
     o.at = bestAt;
     o.proximity = 60;
     o.fov = 360;
+    o.what = "the next door";
     return true;
 }
 
@@ -461,6 +462,7 @@ bool StoryGoalActive(Objective &o)
         o.at = w.goal->at;
         o.proximity = w.goal->proximity;
         o.fov = 360;
+        o.what = "where the story goes next";
         return true;
     }
     return false;
@@ -536,11 +538,14 @@ void ObjectiveTick()
     float pitch, yaw;
     if (!found || !EntPlayerEye(eye) || (o.target && !EntOrigin(o.target, at)) || !NavGetAngles(pitch, yaw)) {
         if (g_current) LogTo("scan.log", "objective: none");
+        g_whereWhat = nullptr;
         g_current = nullptr;
         g_currentSlot = -1;
         AllOff();
         return;
     }
+    g_whereWhat = o.what;
+    g_whereAt = at;
     if (o.cond != g_current) {
         g_current = o.cond;
         g_currentSlot = o.slot;
@@ -572,22 +577,48 @@ void ObjectiveTick()
     SynthLevel(g_pad, settings.objectiveVolume / 100.0f, pan);
     g_lastPan = pan;
     SynthMacro(g_pad, 0, closeness);
-    for (int i = 0; i < kLayers; i++) {
-        if (!g_on[i] && closeness >= kIn[i]) {
-            SynthNoteOn(g_pad, kKeys[i], 0.7f);
-            g_on[i] = true;
-        } else if (g_on[i] && i > 0 && closeness < kIn[i] - kHysteresis) {
-            SynthNoteOff(g_pad, kKeys[i]);
-            g_on[i] = false;
-        }
+    // The height to look at it, on the look tone's scale (look tone bend = -pitch / 89).
+    float aimPitch = atan2f(dz, flat) * kDegrees; // degrees up
+    float bend = aimPitch / 89.0f;
+    SynthBend(g_pad, bend < -1 ? -1 : bend > 1 ? 1 : bend);
+    if (!g_aimOn) {
+        SynthNoteOn(g_pad, kAimKey, 0.7f);
+        g_aimOn = true;
     }
     if (t - g_lastNearLog > 0.5) {
         g_lastNearLog = t;
         char line[160];
-        _snprintf_s(line, _TRUNCATE, "objective closeness %.2f dist %.0f off %.0f pan %.2f layers %d%d%d%d%d", closeness, dist, off, pan,
-                    g_on[0], g_on[1], g_on[2], g_on[3], g_on[4]);
+        _snprintf_s(line, _TRUNCATE, "objective closeness %.2f dist %.0f off %.0f pan %.2f aim %.0f degrees up", closeness, dist, off,
+                    pan, aimPitch);
         LogTo("scan.log", line);
     }
+}
+
+void ObjectiveSayWhere()
+{
+    Vec3 eye;
+    float pitch, yaw;
+    if (!g_whereWhat || !EntPlayerEye(eye) || !NavGetAngles(pitch, yaw)) {
+        Speak("No objective right now.");
+        return;
+    }
+    Where w = Locate(eye, pitch, yaw, g_whereAt);
+    // Direction by the clock of where you face: 8 sectors.
+    float dx = g_whereAt.x - eye.x, dy = g_whereAt.y - eye.y;
+    float rel = (yaw - atan2f(dy, dx) * kDegrees); // degrees to the right
+    while (rel < 0) rel += 360;
+    while (rel >= 360) rel -= 360;
+    static const char *dirs[] = {"ahead", "ahead right", "right", "behind right", "behind", "behind left", "left", "ahead left"};
+    const char *dir = dirs[(int)((rel + 22.5f) / 45.0f) % 8];
+    float metres = w.flat * 0.0254f;
+    float up = w.dz * 0.0254f;
+    char line[200];
+    if (fabsf(up) >= 1.5f)
+        _snprintf_s(line, _TRUNCATE, "%s: %.0f metres %s, %.0f metres %s.", g_whereWhat, metres, dir, fabsf(up), up > 0 ? "up" : "down");
+    else
+        _snprintf_s(line, _TRUNCATE, "%s: %.0f metres %s.", g_whereWhat, metres, dir);
+    line[0] = (char)toupper((unsigned char)line[0]);
+    Speak(line);
 }
 
 } // namespace p2a

@@ -5,6 +5,7 @@
 #include "modmenu.h"
 #include "nav.h"
 #include "markers.h"
+#include "objective.h"
 #include "sonar.h"
 #include "speech.h"
 #include <windows.h>
@@ -57,6 +58,12 @@ bool OnKeyDown(int vk, bool repeat)
     case VK_F1:
         if (!repeat) NavSayFacing();
         return true;
+    case VK_HOME:
+        if (!repeat && !shift && NavInLevel()) {
+            ObjectiveSayWhere();
+            return true;
+        }
+        return false;
     case VK_F2:
         if (!repeat) CaptionsHistory(shift ? 1 : -1);
         return true;
