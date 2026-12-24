@@ -6,6 +6,10 @@
 #include "menu.h"
 #include "paintcap.h"
 #include "strings.h"
+#include "captions.h"
+#include "input.h"
+#include "modmenu.h"
+#include "settings.h"
 #include <stdio.h>
 #include <string.h>
 #include <string>
@@ -23,11 +27,20 @@ Paint_t g_origPaint = nullptr;
 bool g_inTick = false;
 double g_lastTick = 0;
 bool g_testMode = false;
+bool g_noMenu = false;
 
 void Tick();
 
+int g_paintCount = 0;
+double g_lastBeat = 0;
+
 int __fastcall PaintHook(void *self, void *edx, int mode)
 {
+    g_paintCount++;
+    if (g_testMode && Now() - g_lastBeat > 10.0) {
+        g_lastBeat = Now();
+        Log("beat: paints %d inTick %d gameui %d", g_paintCount, (int)g_inTick, (int)GameUIVisible());
+    }
     PaintCapNewFrame();
     int r = g_origPaint(self, edx, mode);
     if (!g_inTick) {
@@ -90,8 +103,10 @@ struct KeyState {
 };
 KeyState g_keys[] = {{VK_F3, false}, {VK_F4, false}, {VK_ESCAPE, false}};
 
+// Fallback when the window subclass is not in place yet: F3/F4 by polling.
 void PollKeys()
 {
+    if (InputInstalled()) return;
     if (!GameHasFocus()) {
         for (auto &k : g_keys) k.down = false;
         return;
@@ -157,6 +172,12 @@ void PollInbox()
             MenuReadScreen();
         else if (line == "escape")
             MenuEscape();
+        else if (line == "modmenu")
+            ModMenuToggle();
+        else if (line == "history")
+            CaptionsHistory(-1);
+        else if (line == "history+")
+            CaptionsHistory(1);
         else if (line == "repeat")
             RepeatLast();
         else if (line.rfind("cmd ", 0) == 0)
@@ -171,9 +192,11 @@ void PollInbox()
 void Tick()
 {
     __try {
+        if (!HasLaunchFlag("-p2a_nosubclass")) InputTick();
         PollKeys();
         if (g_testMode) PollInbox();
-        MenuTick();
+        if (!ModMenuIsOpen() && !g_noMenu) MenuTick();
+        CaptionsTick();
     } __except (EXCEPTION_EXECUTE_HANDLER) {
         static int crashes = 0;
         if (crashes++ < 5) Log("tick: exception 0x%08lx caught", GetExceptionCode());
@@ -186,6 +209,7 @@ public:
     {
         LogInit();
         g_testMode = HasLaunchFlag("-p2a_test");
+        g_noMenu = HasLaunchFlag("-p2a_nomenu");
         Log("command line: %s", GetCommandLineA());
         if (!g.Init(interfaceFactory)) {
             Log("load: required interfaces missing; menu reading is off");
@@ -194,15 +218,19 @@ public:
             return true;
         }
         SpeechInit();
+        SettingsLoad();
         MenuInit();
         InstallHook();
-        PaintCapInstall();
+        if (!HasLaunchFlag("-p2a_nopaintcap")) PaintCapInstall();
+        if (!HasLaunchFlag("-p2a_nocaptions")) CaptionsInit();
         Speak(str::Loaded);
         return true;
     }
     void Unload() override
     {
+        InputRemove();
         RemoveHook();
+        CaptionsShutdown();
         PaintCapRemove();
         SpeechShutdown();
         Log("unloaded");
@@ -211,12 +239,33 @@ public:
     void Pause() override {}
     void UnPause() override {}
     const char *GetPluginDescription() override { return "Portal 2 Access"; }
-    void LevelInit(char const *map) override { Log("level init: %s", map ? map : ""); }
+    void LevelInit(char const *map) override
+    {
+        Log("level init: %s", map ? map : "");
+        CaptionsLevelInit(map);
+    }
     void ServerActivate(void *, int, int) override {}
-    void GameFrame(bool) override {}
+    void GameFrame(bool) override
+    {
+        // Fallback tick for when the engine stops painting (seen on the hidden test desktop after loads).
+        if (g_inTick || Now() - g_lastTick < 0.25) return;
+        static double lastNote = 0;
+        if (g_testMode && Now() - lastNote > 10.0) {
+            lastNote = Now();
+            Log("beat: gameframe fallback, paints %d", g_paintCount);
+        }
+        g_lastTick = Now();
+        g_inTick = true;
+        Tick();
+        g_inTick = false;
+    }
     void LevelShutdown() override { Log("level shutdown"); }
     void ClientFullyConnect(void *) override {}
-    void ClientActive(void *) override {}
+    void ClientActive(void *) override
+    {
+        Log("client active");
+        CaptionsPlayerActive();
+    }
     void ClientDisconnect(void *) override {}
     void ClientPutInServer(void *, char const *) override {}
     void SetCommandClient(int) override {}

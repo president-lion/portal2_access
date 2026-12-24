@@ -35,8 +35,9 @@ bool Game::Init(CreateInterfaceFn engineFactory)
         void **pp = (void **)GetProcAddress(t0, "g_pMemAlloc");
         if (pp) memAlloc = *pp;
     }
-    Log("interfaces: panel %p input %p enginevgui %p engineclient %p kvsystem %p memalloc %p", panel, input,
-        engineVGui, engineClient, kvSystem, memAlloc);
+    localize = FromModule("localize.dll", "Localize_001");
+    Log("interfaces: panel %p input %p enginevgui %p engineclient %p kvsystem %p memalloc %p localize %p", panel,
+        input, engineVGui, engineClient, kvSystem, memAlloc, localize);
     return panel && input && engineVGui && kvSystem;
 }
 
@@ -134,9 +135,35 @@ VPANEL MouseOverPanel() { return g.input ? vcall<VPANEL>(g.input, vt::Input_GetM
 VPANEL ModalPanel() { return g.input ? vcall<VPANEL>(g.input, vt::Input_GetAppModalSurface) : 0; }
 bool GameUIVisible() { return g.engineVGui && vcall<bool>(g.engineVGui, vt::EngineVGui_IsGameUIVisible); }
 bool ConsoleVisible() { return g.engineClient && vcall<bool>(g.engineClient, vt::EngineClient_Con_IsVisible); }
+// Commands go into the engine's command buffer (Cbuf_AddText, slot 0) and run at the start of the next
+// frame. Executing them at once from inside a paint (ExecuteClientCmd) broke loads started there.
+typedef void(__cdecl *CbufAddText_t)(int slot, const char *text, int delay);
+typedef int(__cdecl *GetSlot_t)();
+static CbufAddText_t g_cbufAdd = nullptr;
+static GetSlot_t g_getSlot = nullptr;
+static void FindCbufAddText()
+{
+    if (!g.engineClient) return;
+    const uint8_t *fn = (const uint8_t *)(*(void ***)g.engineClient)[vt::EngineClient_ExecuteClientCmd];
+    static const uint8_t head[] = {0x55, 0x8B, 0xEC, 0x8B, 0x45, 0x08, 0x6A, 0x00, 0x50, 0xE8};
+    if (memcmp(fn, head, sizeof head) != 0 || fn[0x0E] != 0x50 || fn[0x0F] != 0xE8) return;
+    g_getSlot = (GetSlot_t)(fn + 0x0E + *(const int32_t *)(fn + 0x0A));
+    g_cbufAdd = (CbufAddText_t)(fn + 0x14 + *(const int32_t *)(fn + 0x10));
+}
 void ClientCmd(const char *cmd)
 {
-    if (g.engineClient) vcall<void, const char *>(g.engineClient, vt::EngineClient_ExecuteClientCmd, cmd);
+    static bool tried = false;
+    if (!tried) {
+        tried = true;
+        FindCbufAddText();
+        Log("cmd: Cbuf_AddText %p", (void *)g_cbufAdd);
+    }
+    if (g_cbufAdd && g_getSlot) {
+        std::string s = std::string(cmd) + "\n";
+        g_cbufAdd(g_getSlot(), s.c_str(), 0);
+    } else if (g.engineClient) {
+        vcall<void, const char *>(g.engineClient, vt::EngineClient_ExecuteClientCmd, cmd);
+    }
 }
 
 } // namespace p2a

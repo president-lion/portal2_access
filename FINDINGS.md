@@ -39,7 +39,14 @@ ISurface (CMatSystemSurface, 176 entries), read from the running game's vtable a
 IEngineVGui: 1 GetPanel, 2 IsGameUIVisible, 14 Paint (SAR). Paint is hooked: it runs every frame on the
 main thread, in menus and in game, so the mod's tick lives there.
 
-IVEngineClient: 11 Con_IsVisible, 104 ExecuteClientCmd (SAR).
+IVEngineClient: 11 Con_IsVisible, 104 ExecuteClientCmd (SAR). ExecuteClientCmd runs the command at once;
+called from inside the Paint hook, a `load` or `map` started there stopped the frame loop for good (paint
+and GameFrame both stopped; the game alone survived the same load). The mod now queues commands with
+Cbuf_AddText(slot, text, 0), read from ExecuteClientCmd's body: call GetSlot at +9, call Cbuf_AddText at
++0Fh. (SAR's +74 into ClientCmd is for another build; here ClientCmd calls it at +2Dh.)
+
+ILocalize ("Localize_001", localize.dll): Find is index 10 (after 8 IAppSystem slots, AddFile, RemoveAll).
+Its tables are empty when the plugin loads and filled by the time a map runs.
 
 IKeyValuesSystem: 3 GetSymbolForString, 4 GetStringForSymbol, 9 GetSymbolForStringCaseSensitive.
 IMemAlloc: 5 Free(void*) (verified: `ret 4`; index 4 is the debug Free with `ret 0Ch`).
@@ -82,6 +89,37 @@ IMemAlloc: 5 Free(void*) (verified: `ret 4`; index 4 is the debug Free with `ret
   setting, so on the keyboard the apply is only the footer button.
 - Key codes in BaseModUI handlers: 0x72 KEY_XBUTTON_A, 0x73 B, 0x74 X, 0x75 Y. The frame's
   OnKeyCodeTyped turns Enter and Space into A and Escape into B.
+
+## Captions and on-screen messages (client.dll, found by byte pattern, inline-hooked)
+
+- `CHudCloseCaption::_ProcessCaption(const wchar_t *caption, float duration, bool fromplayer, bool
+  direct)`, thiscall, `ret 10h`, starts `55 8B EC B8 C8 53 00 00 E8`. Every caption reaches it with its
+  final text and tags. It returns early unless `closecaption` is on (or direct), and drops `<sfx>` lines
+  when `cc_subtitles` is on; the hook runs before both checks. Upstream callers still need
+  `closecaption 1`, so the mod sets it (and `cc_subtitles 0` for sound captions).
+- Dialogue lives in `resource/subtitles_english.txt` (2,751 lines, "Name: text", `<clr:>` tags); sound
+  captions in `closecaption_english.txt` (268, all `<sfx>`, some `<norepeat:N>` and `<len:N>`). The mod
+  does `<norepeat>` itself since it hooks before the game's own check.
+- Captions fire on the hidden test desktop with `-nosound`, and from `cc_emit <token>`.
+- `CHudMessage::MessageAdd(const char *name)`, thiscall, `ret 4`, starts `55 8B EC 51 A1 ? ? ? ? F3 0F 10
+  40 0C`. HudText (env_message), HudMsg (game_text) and GameTitle all call it. It calls TextMessageGet at
+  +20h; the returned client_textmessage_t has pMessage at +2Ch (font +24h, name +28h). game_text text is
+  a localization token ("#portal2_Chapter2_Title" = "CHAPTER 2").
+- Chapter titles: `scripts/vscripts/transitions/sp_transition_list.nut` CHAPTER_TITLES sets
+  `@chapter_title_text` / `@chapter_subtitle_text` (game_text) and fires them; chapter 1 and 9 only when
+  triggered, the rest on spawn.
+- Chamber signs: vgui_screen "sp_progress_sign"; the client draws it from
+  `scripts/vscripts/transitions/sp_lightboard_icons.txt` (per map: level_number, total_levels, icons
+  with 0/1). The mod reads that file and speaks it 1.5 s after ClientActive (new map, level change or
+  loaded save). The sign in the map itself turns on later (trigger), so this can come a little early.
+
+## Input
+
+- The game window (class Valve001, Unicode) is subclassed. WM_KEYDOWN for mod keys is eaten so the game
+  never sees it, and the WM_CHAR after it too (Ctrl+M makes a carriage return). Key-ups always pass, so a
+  held game key (Ctrl is duck) is released. While the Ctrl+M menu is open every key-down is eaten.
+- hdrun's PostMessage keys go through the same proc, so tests now press the mod keys for real, except
+  modifier chords (GetKeyState does not see posted modifiers); the test inbox has `modmenu` for Ctrl+M.
 
 ## Robot Enrichment (econ UI)
 

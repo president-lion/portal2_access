@@ -7,6 +7,10 @@ PORTAL 2 ACCESS - START HERE
 3. Start Portal 2. You will hear "Portal 2 Access loaded", then the main menu.
 4. Use the arrow keys to move, Enter to choose, Escape to go back. Left and Right change a setting.
 5. F3 repeats the last line. F4 reads the whole window.
+   In game, subtitles, sound captions, chapter titles and the chamber sign are spoken.
+   F2 goes back through what was said, one line per press. Shift+F2 goes forward again.
+   Ctrl+M opens the mod settings: Up and Down to move, Enter to switch a setting on or off,
+   Escape to close. While it is open the game does not get your keys.
 6. In Options, Keyboard/Mouse, Edit Keys/Buttons: Enter, then press the new key, to change a binding.
    Escape cancels. Delete clears the key.
 7. If something is read wrong, press Shift+F4 on that screen. That writes the screen layout to

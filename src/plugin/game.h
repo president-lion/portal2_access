@@ -12,6 +12,7 @@ struct Game {
     void *engineClient = nullptr;
     void *kvSystem = nullptr; // IKeyValuesSystem
     void *memAlloc = nullptr; // IMemAlloc
+    void *localize = nullptr; // ILocalize
     bool Init(CreateInterfaceFn engineFactory);
 };
 extern Game g;

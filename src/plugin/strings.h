@@ -18,6 +18,55 @@ constexpr const char *ConsoleOpen = "Console";
 constexpr const char *PressNewKey = "Press the new key. Escape cancels";
 constexpr const char *NoKey = "no key";
 
+// Captions and signs.
+constexpr const char *NoCaptions = "No captions yet";
+constexpr const char *OldestCaption = "Oldest";
+constexpr const char *NewestCaption = "Newest";
+constexpr const char *ChamberFmt = "Chamber %d of %d"; // the sign at a test chamber entrance
+constexpr const char *SignShows = "Sign shows";
+
+// Sign icons (sp_lightboard_icons.txt ids), as a sighted player would describe them.
+struct SignIcon {
+    const char *id;
+    const char *name;
+};
+constexpr SignIcon SignIcons[] = {
+    {"cube_drop", "cube dispenser"},
+    {"cube_button", "cube on button"},
+    {"cube_bonk", "falling cube hazard"},
+    {"drink_water", "do not drink the water"},
+    {"goop", "toxic goo"},
+    {"crushers", "crushers"},
+    {"laser_cube", "laser redirection cube"},
+    {"laser_power", "laser receiver"},
+    {"turret", "turrets"},
+    {"turret_burn", "laser hits turrets"},
+    {"portal_fling", "portal fling"},
+    {"portal_fling_2", "portal fling"},
+    {"plate_fling", "aerial faith plate"},
+    {"bridges", "light bridges"},
+    {"bridge_block", "light bridge blocks"},
+    {"grinders", "grinders"},
+    {"tbeams", "excursion funnel"},
+    {"tbeam_polarity", "funnel polarity"},
+    {"paint_bounce", "repulsion gel"},
+    {"paint_speed", "propulsion gel"},
+    {"handoff", "handoff"},
+    {"button_stand", "player on button"},
+    {"danger_field", "danger field"},
+};
+
+// Mod settings menu (Ctrl+M).
+constexpr const char *ModMenuTitle = "Mod settings";
+constexpr const char *ModMenuClosed = "Mod settings closed";
+constexpr const char *On = "on";
+constexpr const char *Off = "off";
+constexpr const char *SetSubtitles = "Subtitles";
+constexpr const char *SetSpeakerNames = "Speaker names";
+constexpr const char *SetSoundCaptions = "Sound captions";
+constexpr const char *SetChapterTitles = "Chapter titles and screen messages";
+constexpr const char *SetChamberSigns = "Chamber signs";
+
 // Keyboard keys for footer buttons other than Enter (Btn0) and Escape (Btn1), per window.
 struct FooterKey {
     const char *window;

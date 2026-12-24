@@ -16,13 +16,28 @@ This first release covers the menus. Gameplay features (aiming, a scanner, capti
   and the key bound to each action ("ACTIONS, Fire Blue Portal, MOUSE1, 7 of 31").
 - The pause menu, saving, loading screens and the "please wait" screens.
 
+In game it speaks:
+
+- Subtitles, with the speaker's name ("Announcer: Good morning...").
+- Sound captions ("[Clock Ticking]").
+- Chapter titles and other on-screen game messages ("CHAPTER 2", "THE COLD BOOT", "Saved.").
+- The chamber sign when you arrive: number and icons ("Chamber 1 of 22. Sign shows laser receiver").
+
+Each of these can be switched off in the Ctrl+M settings, which are kept in
+`portal2\addons\portal2_access\settings.ini`. Everything captioned is also written to `logs\captions.log`.
+While subtitles or sound captions are on, the mod turns the game's closed captions on, so they show on
+screen too.
+
 ## Keys
 
 | Key | What it does |
 | --- | --- |
+| F2 | Caption history: back one line per press |
+| Shift+F2 | Caption history: forward one line |
 | F3 | Repeat the last thing spoken |
 | F4 | Read the whole current window, top to bottom |
 | Shift+F4 | Write the menu layout to `logs\dump.log` (for bug reports) |
+| Ctrl+M | Mod settings (Up, Down, Enter to switch, Escape to close) |
 
 Menus are driven with the game's own keys: arrows to move, Enter to choose, Escape to go back. Left and
 Right change values. In the key bindings list, Enter starts editing a key and Delete clears it.

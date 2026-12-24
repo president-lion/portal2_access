@@ -74,6 +74,8 @@ constexpr int EngineVGui_Paint = 14;
 // IVEngineClient ("VEngineClient015"), from SAR
 constexpr int EngineClient_GetScreenSize = 5;
 constexpr int EngineClient_Con_IsVisible = 11;
+// ExecuteClientCmd on this build: mov eax,[ebp+8]; push 0; push eax; call GetSlot (+9); push eax;
+// call Cbuf_AddText (+0Fh); ...; call Cbuf_Execute. Read from the running game.
 constexpr int EngineClient_ExecuteClientCmd = 104;
 constexpr int EngineClient_IsActiveApp = 187;
 // IKeyValuesSystem (vstdlib KeyValuesSystem())
@@ -82,6 +84,8 @@ constexpr int KVS_GetStringForSymbol = 4;
 constexpr int KVS_GetSymbolForStringCaseSensitive = 9;
 // IMemAlloc (tier0 g_pMemAlloc), Free(void*) verified: ret 4
 constexpr int MemAlloc_Free = 5;
+// ILocalize (localize.dll "Localize_001"): 8 IAppSystem slots, then AddFile 8, RemoveAll 9, Find 10.
+constexpr int Localize_Find = 10;
 } // namespace vt
 
 enum VGuiPanel_t {
