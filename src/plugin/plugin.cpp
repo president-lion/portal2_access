@@ -16,6 +16,7 @@
 #include "ents.h"
 #include "objective.h"
 #include "markers.h"
+#include "things.h"
 #include <stdio.h>
 #include <string.h>
 #include <string>
@@ -218,6 +219,7 @@ void Tick()
         NavTick();
         ObjectiveTick();
         MarkersTick();
+        ThingsTick();
     } __except (EXCEPTION_EXECUTE_HANDLER) {
         static int crashes = 0;
         if (crashes++ < 5) Log("tick: exception 0x%08lx caught", GetExceptionCode());
@@ -246,6 +248,7 @@ public:
         EntsInit();
         ObjectiveInit();
         MarkersInit();
+        ThingsInit();
         MenuInit();
         InstallHook();
         if (!HasLaunchFlag("-p2a_nopaintcap")) PaintCapInstall();
@@ -296,6 +299,7 @@ public:
         NavLevelEnd();
         ObjectiveLevelEnd();
         MarkersLevelEnd();
+        ThingsLevelEnd();
     }
     void ClientFullyConnect(void *) override {}
     void ClientActive(void *) override
@@ -305,6 +309,7 @@ public:
         NavLevelStart();
         ObjectiveLevelStart();
         MarkersLevelStart();
+        ThingsLevelStart();
     }
     void ClientDisconnect(void *) override {}
     void ClientPutInServer(void *, char const *) override {}

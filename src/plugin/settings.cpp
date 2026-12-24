@@ -24,6 +24,9 @@ const IntEntry kInts[] = {
     {"objective_volume", &Settings::objectiveVolume, 0, 100},
     {"interact_volume", &Settings::interactVolume, 0, 100},
     {"door_volume", &Settings::doorVolume, 0, 100},
+    {"cube_volume", &Settings::cubeVolume, 0, 100},
+    {"floor_button_volume", &Settings::floorButtonVolume, 0, 100},
+    {"portal_volume", &Settings::portalVolume, 0, 100},
 };
 const Entry kEntries[] = {
     {"subtitles", &Settings::subtitles},
@@ -36,6 +39,9 @@ const Entry kEntries[] = {
     {"objective_sound", &Settings::objectiveSound},
     {"interact_sound", &Settings::interactSound},
     {"door_sound", &Settings::doorSound},
+    {"cube_sound", &Settings::cubeSound},
+    {"floor_button_sound", &Settings::floorButtonSound},
+    {"portal_sound", &Settings::portalSound},
 };
 std::string Path() { return ModDir() + "settings.ini"; }
 } // namespace

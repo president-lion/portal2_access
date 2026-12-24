@@ -6,6 +6,7 @@
 #include "nav.h"
 #include "objective.h"
 #include "settings.h"
+#include "spatial.h"
 #include "synth.h"
 #include <math.h>
 #include <stdio.h>
@@ -59,7 +60,6 @@ double g_lastScan = 0, g_lastTick = 0, g_lastBind = -10;
 int g_useVk = 'E';
 void *g_beatOn = nullptr, *g_doorOn = nullptr;
 float g_beatPan = 0;
-const float kDegrees = 57.2957795f;
 const float kUseRange = 120;      // units from the eye
 const float kInteractRange = 1000; // about 25 m
 const float kDoorRange = 1200;     // about 30 m
@@ -115,16 +115,6 @@ void Scan()
     }
 }
 
-// The middle of its bounds, in the world.
-bool Centre(void *e, Vec3 &out)
-{
-    Vec3 o, mn = {0, 0, 0}, mx = {0, 0, 0};
-    if (!EntOrigin(e, o)) return false;
-    EntRead(e, "m_vecMins", mn);
-    EntRead(e, "m_vecMaxs", mx);
-    out = {o.x + (mn.x + mx.x) / 2, o.y + (mn.y + mx.y) / 2, o.z + (mn.z + mx.z) / 2};
-    return true;
-}
 
 bool Pickable(void *e)
 {
@@ -165,25 +155,6 @@ bool Active(const Marker &m, State &st, double t)
     return false;
 }
 
-struct Where {
-    float dist, flat, dz, off, pan;
-};
-
-Where Locate(const Vec3 &eye, float pitch, float yaw, const Vec3 &at)
-{
-    Where w;
-    float dx = at.x - eye.x, dy = at.y - eye.y, dz = at.z - eye.z;
-    w.flat = sqrtf(dx * dx + dy * dy);
-    w.dist = sqrtf(dx * dx + dy * dy + dz * dz);
-    w.dz = dz;
-    float cp = cosf(-pitch / kDegrees), sp = sinf(-pitch / kDegrees);
-    float vx = cp * cosf(yaw / kDegrees), vy = cp * sinf(yaw / kDegrees), vz = sp;
-    float dot = w.dist > 0.01f ? (vx * dx + vy * dy + vz * dz) / w.dist : 1;
-    w.off = acosf(dot < -1 ? -1 : dot > 1 ? 1 : dot) * kDegrees;
-    float rel = (atan2f(dy, dx) * kDegrees - yaw) / kDegrees;
-    w.pan = w.flat > 1 ? -sinf(rel) : 0;
-    return w;
-}
 
 void StopReach()
 {
@@ -257,7 +228,7 @@ void MarkersKey(int vk)
     for (auto &m : g_markers) {
         if (m.kind == Door) continue;
         State &st = g_state[m.e];
-        if (!Active(m, st, t) || !Centre(m.e, at)) continue;
+        if (!Active(m, st, t) || !EntCentre(m.e, at)) continue;
         Where w = Locate(eye, pitch, yaw, at);
         if (w.dist > kUseRange || w.off > 60) continue;
         if (!best || w.off < bw.off) {
@@ -319,7 +290,7 @@ void MarkersTick()
             } else if (!st.done) {
                 int toggle = 1;
                 EntRead(m.e, "m_toggle_state", toggle);
-                if (toggle != 1 && Centre(m.e, at)) {
+                if (toggle != 1 && EntCentre(m.e, at)) {
                     Where w = Locate(eye, pitch, yaw, at);
                     st.done = true;
                     Log1("scripted door opened", m, w);
@@ -332,7 +303,7 @@ void MarkersTick()
         if (m.kind == Core) {
             // Picked up: that was the interaction.
             bool pickable = Pickable(m.e);
-            if (st.wasPickable && !pickable && Centre(m.e, at)) {
+            if (st.wasPickable && !pickable && EntCentre(m.e, at)) {
                 Where w = Locate(eye, pitch, yaw, at);
                 if (w.dist < 200) {
                     Log1("picked up", m, w);
@@ -342,7 +313,7 @@ void MarkersTick()
             }
             st.wasPickable = pickable;
         }
-        if (!Active(m, st, t) || !Centre(m.e, at)) continue;
+        if (!Active(m, st, t) || !EntCentre(m.e, at)) continue;
         Where w = Locate(eye, pitch, yaw, at);
         if (m.kind == ScriptDoor) {
             if (!door || w.dist < dw.dist) { // a story door: any distance

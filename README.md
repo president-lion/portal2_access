@@ -50,10 +50,17 @@ of each kind plays, and both drop back while dialogue is on screen:
 - Open test chamber doors: a soft "da da" pluck. Walking through rings the completion bell. The
   relaxation vault door plays it from Wheatley's first "Hello?" until it opens.
 
+Things in the chamber, the nearest of each, the same way:
+- Regular cubes: a glass pad (C#4 G#4 D#5), unfiltered, while one is about and you are not holding
+  it. Picking one up blooms the full glass chord.
+- Floor buttons not pressed: a pulse pluck in 16th notes, G# C# D# C#. When one goes down, the
+  full chord.
+- Open portals: blue hums softly, orange a little brighter.
+
 The chamber sign is read when the map switches it on, as you come to it, not when the level loads.
 
 All three cues are synthesized live by CalmSynth's engine (`cuesynth.dll`), from the patches
-`sounds\turn.calmsynth`, `sounds\look.calmsynth` and `sounds\objective.calmsynth`, `sounds\bell.calmsynth`, `sounds\beat.calmsynth`, `sounds\door.calmsynth`; edit those with CalmSynth to change the sound. A
+`sounds\turn.calmsynth`, `sounds\look.calmsynth` and `sounds\objective.calmsynth`, `sounds\bell.calmsynth`, `sounds\beat.calmsynth`, `sounds\door.calmsynth`, `sounds\glass.calmsynth`, `sounds\pulse.calmsynth`, `sounds\hum_blue.calmsynth`, `sounds\hum_orange.calmsynth`; edit those with CalmSynth to change the sound. A
 `sounds\turn.wav` replaces the turn blip with a recording. Without cuesynth.dll the turn blip falls
 back to a built-in one and the look tone is silent.
 

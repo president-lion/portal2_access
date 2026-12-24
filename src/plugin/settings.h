@@ -19,6 +19,12 @@ struct Settings {
     int interactVolume = 45;    // percent
     bool doorSound = true;      // a soft "da da" on open doors
     int doorVolume = 30;        // percent
+    bool cubeSound = true;      // a glass pad on cubes
+    int cubeVolume = 40;
+    bool floorButtonSound = true; // a pulse figure on floor buttons
+    int floorButtonVolume = 40;
+    bool portalSound = true;    // a hum on open portals
+    int portalVolume = 40;
 };
 extern Settings settings;
 

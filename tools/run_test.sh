@@ -1,5 +1,9 @@
 # Restart the silent hidden-desktop test game with a fresh plugin build.
 M=/e/modgames/portal2/mod
+# Never run beside the player's own game.
+if PG=$(powershell.exe -NoProfile -ExecutionPolicy Bypass -File "$(cygpath -w $M/tools/player_game_running.ps1)"); then
+  echo "REFUSED: the player's Portal 2 is running (pid $PG)"; exit 1
+fi
 G=/e/modgames/portal2/testgame
 OLD=$(cat $M/research/test.pid 2>/dev/null)
 if [ -n "$OLD" ]; then

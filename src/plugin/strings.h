@@ -76,6 +76,12 @@ constexpr const char *SetInteract = "Things to use sound";
 constexpr const char *SetInteractVolume = "Things to use volume";
 constexpr const char *SetDoor = "Open door sound";
 constexpr const char *SetDoorVolume = "Open door volume";
+constexpr const char *SetCube = "Cube sound";
+constexpr const char *SetCubeVolume = "Cube volume";
+constexpr const char *SetFloorButton = "Floor button sound";
+constexpr const char *SetFloorButtonVolume = "Floor button volume";
+constexpr const char *SetPortal = "Portal hum";
+constexpr const char *SetPortalVolume = "Portal hum volume";
 
 // Facing and looking.
 constexpr const char *LookLevel = "level";

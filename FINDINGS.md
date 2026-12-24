@@ -162,6 +162,11 @@ IMemAlloc: 5 Free(void*) (verified: `ret 4`; index 4 is the debug Free with `ret
   and Bb4 are let go, A3 F4 A4 come in over the shared F3 C4 C5, filter fully open, and
   sounds\bell.calmsynth strums F4 A4 C5 F5 A5 C6 70 ms apart; held 1.8 s, released (pad release 0.8 s).
   Logged to scan.log.
+- Things (things.cpp): prop_weighted_cube m_nCubeType 0 = regular; player m_hAttachedObject = the
+  held object (handle). prop_floor_button pressed when m_nSequence == m_DownSequence (up 1, down 3
+  on button_1-button). prop_portal m_bActivated = open, m_bIsPortal2 = orange. Test: ent_fire
+  portal_blue_1 setactivatedstate 1; ent_fire button_1-button pressin.
+- tools/run_test.sh refuses to start while a portal2.exe without -p2a_test runs (player_game_running.ps1).
 - Scripted goals (objective.cpp kGoals): story steps with only dialogue. sp_a1_intro1 after the
   container ride: armed by the scene openingwallhitthree01 ("I'll meet you up ahead", scene 359 from
   exit_wall_break_case), pad aimed at -1232 4400 2800, done when the trigger_once with m_ModelName
