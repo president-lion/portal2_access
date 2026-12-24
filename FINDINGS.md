@@ -135,10 +135,33 @@ IMemAlloc: 5 Free(void*) (verified: `ret 4`; index 4 is the debug Free with `ret
   build\cuesynth-target). About 4 minutes from clean with -j 2. The DLL is 15 MB (all Airwindows).
 - tools/cuetest.c times it: first cs_open about 185 ms (one-time engine set-up), later patches 2 ms; a
   512-frame block of these patches renders in 0.05 ms (11.6 ms of audio), worst 0.15 ms.
+- cs_process glides bend and macros toward what was set (one-pole, 30 ms, a value every 16
+  samples); without it the look tone stepped audibly when looking with the arrow keys.
 - Cue patches use a 12 semitone bend range: the mod sets pitch with cs_bend(semitones / 12). The look
   tone holds A4 while the view pitch changes, bend = -pitch / 89; off 0.15 s after it stops moving.
 - With -p2a_nospeech/-p2a_nosound the mixer runs on a thread with no device and logs "mix peak" to
   nav.log, so tests can see that sound was made.
+
+## Server entities (ents.cpp)
+- VSERVERTOOLS001 (server.dll) vtable[1] GetIServerEntity; the dword at +61 in its body is the address
+  of the CEntInfo array (gEntList + 4), 0x2000 slots of 24 bytes (SAR's m_EntPtrArray). Handles:
+  index = h & 0xFFFF, serial = h >> 16.
+- Fields by name from the data description map: CBaseEntity vtable[11] GetDataDescMap (SAR
+  S_GetDataDescMap). typedescription_t is 60 bytes on Windows. Used: m_iClassname, m_iName,
+  m_target, m_vecAbsOrigin, m_vecViewOffset; ai_script_conditions m_fDisabled, m_hTarget,
+  m_flPlayerTargetProximity, m_flPlayerTargetFOV. The player is slot 1, classname "player".
+- Single player runs the server on the main thread, so reading from the Paint tick is safe.
+- ai_script_conditions with a player-target test is how the opening exercises wait: sp_a1_intro1
+  stare_at_ceiling_aisc / stare_at_floor_aisc (FOV 110 true cone, 0.25 s) and stare_at_art_aisc
+  (within 140 units of stare_at_art_target at -8532 1649 96, FOV 60, 0.5 s). Scene OnCompletion
+  outputs enable them; each kills itself in OnConditionsSatisfied.
+- Objective pad (objective.cpp): the first enabled one with a target. Closeness runs from 8x the
+  required proximity (at least 1000 units) down to it; FOV-only checks use 1 - angle off / 180.
+  Macro 1 = closeness (filter); notes F3 C4 G4 Bb4 C5 come in at 0, .25, .5, .72, .92 (.04 hysteresis).
+- Done = the followed condition's slot no longer holds it (a Disable only silences the pad). Then G4
+  and Bb4 are let go, A3 F4 A4 come in over the shared F3 C4 C5, filter fully open, held 2.5 s, released.
+  Logged to scan.log.
+- Test: sv_cheats 1, ent_fire <aisc> enable / kill, noclip, setpos, setang (inbox "cmd").
 
 ## Input
 
