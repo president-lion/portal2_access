@@ -23,11 +23,20 @@ SynthCue *g_pad = nullptr;
 SynthCue *g_bell = nullptr; // struck with the resolved chord
 SynthCue *g_locate = nullptr; // N: an acoustic guitar note at the pad's note and place
 
-// One held note on the look tone's scale: A4 bent by the height of the objective as the look tone is
-// bent by where you look (up to an octave at straight up or down). When your look tone matches the
+// Places to go: a chord that builds up as you get nearer, lowest first, with the note each layer
+// comes in at (0 far, 1 there). A note leaves a little below where it came in, so standing on a
+// threshold does not flicker it.
+const int kKeys[] = {53, 60, 67, 70, 72}; // F3 C4 G4 Bb4 C5
+const float kIn[] = {0.0f, 0.25f, 0.5f, 0.72f, 0.92f};
+const float kHysteresis = 0.04f;
+const int kLayers = 5;
+bool g_on[kLayers] = {};
+// Places to aim a portal at (tutorial maps): one held note on the look tone's scale, A4 bent by the
+// height of the spot as the look tone is bent by where you look. When your look tone matches the
 // pad, you are looking right at it. The filter still opens as you get nearer.
 const int kAimKey = 69;
 bool g_aimOn = false;
+bool g_aimGoal = false; // the goal being played is a spot to aim at
 
 std::vector<int> g_conditions; // entity slots of ai_script_conditions, refreshed every few seconds
 double g_lastScan = 0;
@@ -134,21 +143,49 @@ void ResolvedOff()
     g_resolveUntil = 0;
 }
 
-void AllOff()
+void ChordOff()
+{
+    for (int i = 0; i < kLayers; i++)
+        if (g_on[i]) {
+            SynthNoteOff(g_pad, kKeys[i]);
+            g_on[i] = false;
+        }
+}
+
+void AimOff()
 {
     if (g_aimOn) SynthNoteOff(g_pad, kAimKey);
     g_aimOn = false;
+    SynthBend(g_pad, 0);
+}
+
+void AllOff()
+{
+    ChordOff();
+    AimOff();
     if (g_resolveUntil) ResolvedOff();
 }
 
 
 void Resolve(double t)
 {
-    // The aim note glides back to A4, which the chord shares, and the rest of F major comes in.
-    SynthBend(g_pad, 0);
-    for (int j = 0; j < kResolvedCount; j++)
-        if (!(g_aimOn && kResolved[j] == kAimKey)) SynthNoteOn(g_pad, kResolved[j], 0.75f);
+    // Notes F major shares with what is sounding stay on (the aim note glides back to A4); the rest
+    // are let go as F major comes in.
+    bool sounding[128] = {};
+    for (int i = 0; i < kLayers; i++) {
+        if (g_on[i]) sounding[kKeys[i]] = true;
+        g_on[i] = false;
+    }
+    if (g_aimOn) sounding[kAimKey] = true;
     g_aimOn = false;
+    SynthBend(g_pad, 0);
+    for (int i = 0; i < kLayers; i++) {
+        bool shared = false;
+        for (int j = 0; j < kResolvedCount; j++) shared |= kKeys[i] == kResolved[j];
+        if (sounding[kKeys[i]] && !shared) SynthNoteOff(g_pad, kKeys[i]);
+    }
+    for (int j = 0; j < kResolvedCount; j++)
+        if (!sounding[kResolved[j]]) SynthNoteOn(g_pad, kResolved[j], 0.75f);
     SynthMacro(g_pad, 0, 1.0f);
     g_resolveUntil = t + kResolveHold;
     ObjectiveBell(g_lastPan, settings.objectiveVolume / 100.0f);
@@ -161,6 +198,7 @@ struct Objective {
     void *target = nullptr; // null for a scripted goal: then `at` is where it is
     Vec3 at = {0, 0, 0};
     const char *what = "the objective";
+    bool aim = false; // a spot to aim a portal at: the pad plays the height to look at
     float proximity = 0; // units; 0 when only the view counts
     float fov = 360;     // degrees
 };
@@ -597,6 +635,7 @@ bool TutorialActive(Objective &o)
         o.proximity = 60;
         o.fov = 360;
         o.what = "where to put a portal";
+        o.aim = true;
         return true;
     }
     // 2. A fixed orange portal open but out of your reach, and a gun that fires blue only.
@@ -642,6 +681,7 @@ bool TutorialActive(Objective &o)
     o.proximity = 60;
     o.fov = 360;
     o.what = "where to put your blue portal";
+    o.aim = true;
     return true;
 }
 
@@ -751,6 +791,11 @@ void ObjectiveTick()
     }
     g_whereWhat = o.what;
     g_whereAt = at;
+    if (o.aim != g_aimGoal) {
+        if (o.aim) ChordOff();
+        else AimOff();
+        g_aimGoal = o.aim;
+    }
     if (o.cond != g_current) {
         g_current = o.cond;
         g_currentSlot = o.slot;
@@ -782,19 +827,31 @@ void ObjectiveTick()
     SynthLevel(g_pad, settings.objectiveVolume / 100.0f, pan);
     g_lastPan = pan;
     SynthMacro(g_pad, 0, closeness);
-    // The height to look at it, on the look tone's scale (look tone bend = -pitch / 89).
     float aimPitch = atan2f(dz, flat) * kDegrees; // degrees up
-    float bend = aimPitch / 89.0f;
-    SynthBend(g_pad, bend < -1 ? -1 : bend > 1 ? 1 : bend);
-    if (!g_aimOn) {
-        SynthNoteOn(g_pad, kAimKey, 0.7f);
-        g_aimOn = true;
+    if (o.aim) {
+        // The height to look at it, on the look tone's scale (look tone bend = -pitch / 89).
+        float bend = aimPitch / 89.0f;
+        SynthBend(g_pad, bend < -1 ? -1 : bend > 1 ? 1 : bend);
+        if (!g_aimOn) {
+            SynthNoteOn(g_pad, kAimKey, 0.7f);
+            g_aimOn = true;
+        }
+    } else {
+        for (int i = 0; i < kLayers; i++) {
+            if (!g_on[i] && closeness >= kIn[i]) {
+                SynthNoteOn(g_pad, kKeys[i], 0.7f);
+                g_on[i] = true;
+            } else if (g_on[i] && i > 0 && closeness < kIn[i] - kHysteresis) {
+                SynthNoteOff(g_pad, kKeys[i]);
+                g_on[i] = false;
+            }
+        }
     }
     if (t - g_lastNearLog > 0.5) {
         g_lastNearLog = t;
         char line[160];
-        _snprintf_s(line, _TRUNCATE, "objective closeness %.2f dist %.0f off %.0f pan %.2f aim %.0f degrees up", closeness, dist, off,
-                    pan, aimPitch);
+        _snprintf_s(line, _TRUNCATE, "objective closeness %.2f dist %.0f off %.0f pan %.2f %s %.0f degrees up layers %d%d%d%d%d",
+                    closeness, dist, off, pan, o.aim ? "aim" : "chord", aimPitch, g_on[0], g_on[1], g_on[2], g_on[3], g_on[4]);
         LogTo("scan.log", line);
     }
 }
@@ -835,7 +892,8 @@ void ObjectiveLocate()
         return;
     }
     Where w = Locate(eye, pitch, yaw, g_whereAt);
-    float bend = atan2f(w.dz, w.flat) * kDegrees / 89.0f; // the pad's note
+    // At the pad's note: the height to look for a spot to aim at, plain A4 for a place to go.
+    float bend = g_aimGoal ? atan2f(w.dz, w.flat) * kDegrees / 89.0f : 0;
     bend = bend < -1 ? -1 : bend > 1 ? 1 : bend;
     // Behind you a little softer, so front and back differ in stereo.
     float level = settings.objectiveVolume / 100.0f * (w.off > 90 ? 0.6f : 1.0f);
