@@ -6,6 +6,7 @@ namespace p2a {
 // (an enabled ai_script_conditions with a player-to-target test), a pad plays from that target's
 // direction. Nearer, it opens up: the low-pass rises and the chord grows F, C, G, B flat, high C.
 void ObjectiveInit();
+void ObjectiveSetMap(const char *map); // at LevelInit
 void ObjectiveLevelStart();
 void ObjectiveLevelEnd();
 void ObjectiveTick();

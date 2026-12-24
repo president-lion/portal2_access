@@ -37,7 +37,8 @@ looking straight up, an octave below straight down. It stops a moment after the 
 When the game waits for you to stand somewhere or look at something (the painting in the first
 room, the ceiling and floor checks), a pad plays from that direction. Nearer, its filter opens and
 the chord grows: F, then C, G, B flat and a high C when you are there. Looking-only checks count
-nearer as looking closer to the spot. When the check is done, the pad resolves into F major
+nearer as looking closer to the spot. A few story steps that only have dialogue are marked the
+same way, such as getting out of the container after Wheatley's "I'll meet you up ahead". When the check is done, the pad resolves into F major
 (F A C F A C) with a bell strummed up the same chord, and fades.
 
 Smaller objectives have their own sounds, from their direction and louder nearer; only the nearest

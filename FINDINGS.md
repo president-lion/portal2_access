@@ -162,6 +162,11 @@ IMemAlloc: 5 Free(void*) (verified: `ret 4`; index 4 is the debug Free with `ret
   and Bb4 are let go, A3 F4 A4 come in over the shared F3 C4 C5, filter fully open, and
   sounds\bell.calmsynth strums F4 A4 C5 F5 A5 C6 70 ms apart; held 1.8 s, released (pad release 0.8 s).
   Logged to scan.log.
+- Scripted goals (objective.cpp kGoals): story steps with only dialogue. sp_a1_intro1 after the
+  container ride: armed by the scene openingwallhitthree01 ("I'll meet you up ahead", scene 359 from
+  exit_wall_break_case), pad aimed at -1232 4400 2800, done when the trigger_once with m_ModelName
+  "*4" (it calls sp_a1_intro_good_luck) is used up. Scenes are watched every tick, so a goal arms even
+  while another objective plays. Test: ent_fire @glados runscriptcode "sp_a1_intro_cognitive_gauntlet()".
 - Test: sv_cheats 1, ent_fire <aisc> enable / kill, noclip, setpos, setang (inbox "cmd").
 
 ## Markers (markers.cpp) and the fields behind them

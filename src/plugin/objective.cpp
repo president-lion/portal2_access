@@ -33,6 +33,37 @@ char g_lastLogged[128] = "";
 double g_lastNearLog = 0;
 const float kDegrees = 57.2957795f;
 
+// Story goals the map gives no ai_script_conditions for, only dialogue: from when a scene starts
+// (part of its vcd file name, seen playing) until a trigger the player walks into is used up.
+struct ScriptedGoal {
+    const char *map;
+    const char *scene;   // starts it
+    const char *trigger; // brush model of the trigger_once that ends it
+    Vec3 at;             // where the pad points
+    float proximity;
+};
+const ScriptedGoal kGoals[] = {
+    // After the container ride: "I'll meet you up ahead". Out through the hole and down.
+    {"sp_a1_intro1", "openingwallhitthree01", "*4", {-1232, 4400, 2800}, 140},
+};
+char g_map[64] = "";
+struct GoalWatch {
+    const ScriptedGoal *goal;
+    int triggerSlot = -1;
+    void *trigger = nullptr;
+    std::vector<std::pair<int, void *>> scenes;
+    bool armed = false;
+};
+std::vector<GoalWatch> g_goals;
+
+bool Contains(const char *hay, const char *needle)
+{
+    size_t n = strlen(needle);
+    for (; *hay; hay++)
+        if (_strnicmp(hay, needle, n) == 0) return true;
+    return false;
+}
+
 void Scan()
 {
     g_conditions.clear();
@@ -40,7 +71,32 @@ void Scan()
         void *e = EntAt(i);
         if (e && strcmp(EntClass(e), "ai_script_conditions") == 0) g_conditions.push_back(i);
     }
+    for (auto &gd : kGoals) {
+        if (_stricmp(g_map, gd.map) != 0) continue;
+        GoalWatch *w = nullptr;
+        for (auto &x : g_goals)
+            if (x.goal == &gd) w = &x;
+        if (!w) {
+            g_goals.push_back({&gd});
+            w = &g_goals.back();
+        }
+        if (w->trigger && EntAt(w->triggerSlot) == w->trigger && !w->scenes.empty()) continue;
+        w->scenes.clear();
+        for (int i = 0; i < EntsCount(); i++) {
+            void *e = EntAt(i);
+            if (!e) continue;
+            const char *file = nullptr, *model = nullptr;
+            if (EntRead(e, "m_iszSceneFile", file) && file && Contains(file, gd.scene)) w->scenes.push_back({i, e});
+            if (!w->armed && strcmp(EntClass(e), "trigger_once") == 0 && EntRead(e, "m_ModelName", model) && model &&
+                strcmp(model, gd.trigger) == 0) {
+                w->triggerSlot = i;
+                w->trigger = e;
+            }
+        }
+    }
 }
+
+bool GoalActive(struct Objective &o);
 
 // When the objective is done, the pad resolves: G and B flat give way to A, and the chord becomes
 // F major spread over two octaves (F3 A3 C4 F4 A4 C5), held a moment, then let go.
@@ -107,7 +163,8 @@ void Resolve(double t)
 struct Objective {
     void *cond = nullptr;
     int slot = -1;
-    void *target = nullptr;
+    void *target = nullptr; // null for a scripted goal: then `at` is where it is
+    Vec3 at = {0, 0, 0};
     float proximity = 0; // units; 0 when only the view counts
     float fov = 360;     // degrees
 };
@@ -138,7 +195,44 @@ bool Active(int slot, Objective &o)
     return true;
 }
 
+// Watches for each goal's scene, whatever else is going on.
+void ArmGoals()
+{
+    for (auto &w : g_goals) {
+        if (!w.armed) {
+            for (auto &sc : w.scenes) {
+                bool playing = false;
+                if (EntAt(sc.first) == sc.second && EntRead(sc.second, "m_bIsPlayingBack", playing) && playing) {
+                    w.armed = true;
+                    LogTo("scan.log", "objective: scripted goal armed");
+                }
+            }
+        }
+    }
+}
+
+bool GoalActive(Objective &o)
+{
+    for (auto &w : g_goals) {
+        if (!w.trigger || EntAt(w.triggerSlot) != w.trigger || !w.armed) continue;
+        o.cond = w.trigger;
+        o.slot = w.triggerSlot;
+        o.target = nullptr;
+        o.at = w.goal->at;
+        o.proximity = w.goal->proximity;
+        o.fov = 360;
+        return true;
+    }
+    return false;
+}
+
 } // namespace
+
+void ObjectiveSetMap(const char *map)
+{
+    strncpy_s(g_map, map ? map : "", _TRUNCATE);
+    g_goals.clear();
+}
 
 void ObjectiveInit()
 {
@@ -187,6 +281,7 @@ void ObjectiveTick()
         g_lastScan = t;
         Scan();
     }
+    ArmGoals();
     Objective o;
     bool found = false;
     for (int slot : g_conditions)
@@ -194,9 +289,10 @@ void ObjectiveTick()
             found = true;
             break;
         }
-    Vec3 eye, at;
+    if (!found) found = GoalActive(o);
+    Vec3 eye, at = o.at;
     float pitch, yaw;
-    if (!found || !EntPlayerEye(eye) || !EntOrigin(o.target, at) || !NavGetAngles(pitch, yaw)) {
+    if (!found || !EntPlayerEye(eye) || (o.target && !EntOrigin(o.target, at)) || !NavGetAngles(pitch, yaw)) {
         if (g_current) LogTo("scan.log", "objective: none");
         g_current = nullptr;
         g_currentSlot = -1;
@@ -207,8 +303,8 @@ void ObjectiveTick()
         g_current = o.cond;
         g_currentSlot = o.slot;
         char line[256];
-        _snprintf_s(line, _TRUNCATE, "objective: %s -> %s at %.0f %.0f %.0f, proximity %.0f, fov %.0f", EntName(o.cond),
-                    EntName(o.target), at.x, at.y, at.z, o.proximity, o.fov);
+        _snprintf_s(line, _TRUNCATE, "objective: %s -> %s at %.0f %.0f %.0f, proximity %.0f, fov %.0f", o.target ? EntName(o.cond) : "scripted goal",
+                    o.target ? EntName(o.target) : "point", at.x, at.y, at.z, o.proximity, o.fov);
         LogTo("scan.log", line);
     }
     float dx = at.x - eye.x, dy = at.y - eye.y, dz = at.z - eye.z;

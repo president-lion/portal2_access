@@ -273,6 +273,7 @@ public:
         Log("level init: %s", map ? map : "");
         CaptionsLevelInit(map);
         MarkersSetMap(map);
+        ObjectiveSetMap(map);
     }
     void ServerActivate(void *, int, int) override {}
     void GameFrame(bool) override

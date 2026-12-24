@@ -345,7 +345,7 @@ void MarkersTick()
         if (!Active(m, st, t) || !Centre(m.e, at)) continue;
         Where w = Locate(eye, pitch, yaw, at);
         if (m.kind == ScriptDoor) {
-            if (w.dist < kDoorRange * 2 && (!door || w.dist < dw.dist)) {
+            if (!door || w.dist < dw.dist) { // a story door: any distance
                 door = &m;
                 dw = w;
             }
