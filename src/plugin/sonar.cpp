@@ -19,7 +19,9 @@ double g_start = 0, g_lastTick = 0, g_length = 4;
 float g_startYaw = 0;
 int g_plain = 0, g_portalable = 0, g_open = 0; // samples this scan, for the log
 bool g_lastPortalable = false;
-const int kDarkKey = 50, kBuzzKey = 62; // D3, D4
+// The look tone's note: A4, bent up to an octave either way by where you look, as nav.cpp does.
+const int kDarkKey = 69, kBuzzKey = 69;
+float LookBend(float pitch) { return -pitch / 89.0f; }
 const float kRange = 3000;              // units
 const float kStartAt = -45;             // degrees right of facing: front left
 const float deg = 57.2957795f;
@@ -65,6 +67,8 @@ bool SonarKey(int vk)
     g_lastPortalable = false;
     SynthLevel(g_dark, 0, 0);
     SynthLevel(g_buzz, 0, 0);
+    SynthBend(g_dark, LookBend(pitch));
+    SynthBend(g_buzz, LookBend(pitch));
     SynthNoteOn(g_dark, kDarkKey, 0.8f);
     SynthNoteOn(g_buzz, kBuzzKey, 0.8f);
     char line[96];
@@ -102,6 +106,8 @@ void SonarTick()
     bool hit = h.fraction < 1 && !(h.surfaceFlags & 0x4); // not open air or sky
     bool portalable = hit && h.entity == EntAt(0) && !(h.surfaceFlags & 0x20) && !(h.contents & 0x2);
     float dist = h.fraction * kRange;
+    SynthBend(g_dark, LookBend(pitch));
+    SynthBend(g_buzz, LookBend(pitch));
     float pan = sinf(right / deg);
     float behind = cosf(right / deg) < 0 ? 0.7f : 1.0f; // a little softer behind you
     float closeness = 1 - dist / kRange;

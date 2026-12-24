@@ -79,7 +79,8 @@ grill it points at the exit elevator; stepping in resolves it.
 F runs the surface scan: a beam sweeps once all the way round you, clockwise from front left, at
 the height you are looking (look up or down during the scan to change it). Plain surfaces play a
 dark metallic lead; portalable surfaces switch it to a bright electrical buzz for as long as the beam
-is on them. It is louder the nearer the surface, softer behind you, and everything is placed
+is on them. Both play the look tone's note for where you are looking, so the pitch tells the
+height being scanned. It is louder the nearer the surface, softer behind you, and everything is placed
 relative to the way you faced when you pressed F. F again stops it. Its volume and speed (8 seconds
 a turn at 0 %, 1.5 seconds at 100 %) are in Ctrl+M.
 

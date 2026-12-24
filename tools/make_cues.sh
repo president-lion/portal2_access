@@ -45,7 +45,7 @@ mk hum_orange_closed "if(h == 1, 1, if(h == 2, 0.25, if(h == 3, 0.06, 0)))" 2 0.
 [ "$MKONLY" = portals ] || mk sonar_buzz "if(h <= 48, 1 / h ^ 0.75, 0)" 3 0.35 0.01 1 1 0.05 0.08 0.8 "Surface Scan Portalable"
 # Levels set by ear after the first renders.
 db() { CALMSYNTH_PATCH=$1.calmsynth $CS set "voice sum" "minimixer output dB" $2 > /dev/null; }
-[ "$MKONLY" = portals ] || { db glass -10; db glass_pluck 0; db pulse 4; db xylo 6; db sonar_buzz -6; }
+[ "$MKONLY" = portals ] || { db glass -10; db glass_pluck 0; db pulse 4; db xylo 6; db sonar_buzz -6; for b in sonar_dark sonar_buzz; do CALMSYNTH_PATCH=$b.calmsynth $CS setting note "bend range" 12 > /dev/null; done; }
 { [ "$MKONLY" = pluck ] || [ "$MKONLY" = xylo ] || [ "$MKONLY" = sonar ]; } && exit 0
 
 render() {
