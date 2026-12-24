@@ -172,6 +172,11 @@ IMemAlloc: 5 Free(void*) (verified: `ret 4`; index 4 is the debug Free with `ret
   at csurface_t+6. Checked on sp_a1_intro4 by firing the gun along scan directions: plain gave no
   portal, portalable gave one. F is bound to +mouse_menu by default (co-op only); the mod reads the
   key, the bind still runs.
+- Portal shots (portalshot.cpp): a rising IN_ATTACK (1) / IN_ATTACK2 (2048) in player m_nButtons
+  with weapon_portalgun m_bCanFirePortal1/2; the gun places the portal in the same frame as the
+  shot, so compare against the previous tick's snapshot. Player portals: prop_portal with
+  m_hFiredByPlayer = the player; the entity is made on the first shot, so rescan every tick.
+  Checked on sp_a1_intro4: plain walls report no portal, portalable walls the placement.
 - Wall bump (bump.cpp): player m_nButtons (IN_FORWARD 8, IN_BACK 16, IN_MOVELEFT 512,
   IN_MOVERIGHT 1024) gives the push direction; a 31x31x32 box at origin+38 swept 6 units that way
   hitting a surface with |normal.z| < 0.7, while m_vecAbsVelocity along it is under 60.

@@ -20,6 +20,7 @@
 #include "trace.h"
 #include "bump.h"
 #include "sonar.h"
+#include "portalshot.h"
 #include <stdio.h>
 #include <string.h>
 #include <string>
@@ -225,6 +226,7 @@ void Tick()
         ThingsTick();
         BumpTick();
         SonarTick();
+        PortalShotTick();
     } __except (EXCEPTION_EXECUTE_HANDLER) {
         static int crashes = 0;
         if (crashes++ < 5) Log("tick: exception 0x%08lx caught", GetExceptionCode());
@@ -257,6 +259,7 @@ public:
         TraceInit();
         BumpInit();
         SonarInit();
+        PortalShotInit();
         MenuInit();
         InstallHook();
         if (!HasLaunchFlag("-p2a_nopaintcap")) PaintCapInstall();
@@ -319,6 +322,7 @@ public:
         ObjectiveLevelStart();
         MarkersLevelStart();
         ThingsLevelStart();
+        PortalShotLevelStart();
     }
     void ClientDisconnect(void *) override {}
     void ClientPutInServer(void *, char const *) override {}

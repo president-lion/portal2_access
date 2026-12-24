@@ -87,6 +87,10 @@ height being scanned. It is louder the nearer the surface, softer behind you, an
 relative to the way you faced when you pressed F. F again stops it. Its volume and speed (8 seconds
 a turn at 0 %, 1.5 seconds at 100 %) are in Ctrl+M.
 
+Each portal gun shot is reported: "Blue portal: wall, 5 metres ahead" (floor, ceiling or wall, with
+the height when it is well above or below you), or a dull thud and "No portal there" when the surface
+would not take a portal.
+
 Walking into a wall plays a kick from the wall's side, and again every 0.7 seconds while you keep
 pushing.
 
