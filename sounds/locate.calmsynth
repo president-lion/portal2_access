@@ -184,7 +184,7 @@
       "settings": {},
       "rests": {
         "mono below": 120.0,
-        "width": 2.2249999046325684
+        "width": 0.0
       }
     },
     {
@@ -205,8 +205,8 @@
         "lowest": -69.0
       },
       "rests": {
-        "maximum": 3.0999999046325684,
-        "minimum": -2.1700000762939453
+        "maximum": 0.0,
+        "minimum": 0.0
       }
     },
     {

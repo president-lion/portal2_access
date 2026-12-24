@@ -95,7 +95,8 @@ The chamber sign is read when the map switches it on, as you come to it, not whe
 All three cues are synthesized live by CalmSynth's engine (`cuesynth.dll`), from the patches
 `sounds\turn.calmsynth`, `sounds\look.calmsynth` and `sounds\objective.calmsynth`, `sounds\bell.calmsynth`, `sounds\beat.calmsynth`, `sounds\door.calmsynth`, `sounds\glass.calmsynth`, `sounds\pulse.calmsynth`, `sounds\hum_blue.calmsynth`, `sounds\hum_orange.calmsynth`, `sounds\kick.calmsynth`; edit those with CalmSynth to change the sound. A
 `sounds\locate.calmsynth` (N) is StaticMaster's Acoustic Guitar CL from the Static Master Expansion,
-with its bend range set to an octave. A `sounds\turn.wav` replaces the turn blip with a recording. Without cuesynth.dll the turn blip falls
+with its bend range set to an octave and made mono (no stereo widening or key panning) so the mod
+places it. A `sounds\turn.wav` replaces the turn blip with a recording. Without cuesynth.dll the turn blip falls
 back to a built-in one and the look tone is silent.
 
 Each of these can be switched off in the Ctrl+M settings, which are kept in
