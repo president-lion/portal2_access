@@ -12,6 +12,7 @@ typedef void(__cdecl *off_t2)(void *, unsigned char);
 typedef void(__cdecl *bend_t)(void *, float);
 typedef void(__cdecl *process_t)(void *, float *, float *, size_t);
 typedef int(__cdecl *idle_t)(void *);
+typedef void(__cdecl *macro_t)(void *, unsigned, float);
 
 static char *slurp(const char *path)
 {
@@ -39,6 +40,7 @@ int main(int argc, char **argv)
     bend_t cs_bend;
     process_t cs_process;
     idle_t cs_idle;
+    macro_t cs_macro;
     int i, fails = 0;
     LARGE_INTEGER freq;
     if (argc < 3) return 2;
@@ -54,6 +56,7 @@ int main(int argc, char **argv)
     cs_bend = (bend_t)GetProcAddress(dll, "cs_bend");
     cs_process = (process_t)GetProcAddress(dll, "cs_process");
     cs_idle = (idle_t)GetProcAddress(dll, "cs_idle");
+    cs_macro = (macro_t)GetProcAddress(dll, "cs_macro");
     if (!cs_open || !cs_close || !cs_note_on || !cs_note_off || !cs_bend || !cs_process || !cs_idle) {
         printf("FAIL exports\n");
         return 1;
@@ -83,9 +86,11 @@ int main(int argc, char **argv)
             continue;
         }
         printf("%s: opened in %.1f ms, idle %d\n", argv[i], (b.QuadPart - a.QuadPart) * 1000.0 / freq.QuadPart, cs_idle(s));
+        /* macro 1 fully up (the objective pad's filter); the others have no macro */
+        cs_macro(s, 0, 1.0f);
         cs_note_on(s, 69, 0.8f);
         /* one second: the bend sweeps from an octave down to an octave up, then the key is released */
-        for (block = 0; block < 130; block++) {
+        for (block = 0; block < 600; block++) {
             int k;
             double ms;
             if (block < 86) cs_bend(s, -1.0f + 2.0f * block / 85.0f);

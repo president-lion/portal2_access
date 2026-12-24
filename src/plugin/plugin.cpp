@@ -13,6 +13,8 @@
 #include "audio.h"
 #include "nav.h"
 #include "synth.h"
+#include "ents.h"
+#include "objective.h"
 #include <stdio.h>
 #include <string.h>
 #include <string>
@@ -211,6 +213,7 @@ void Tick()
         if (!ModMenuIsOpen() && !g_noMenu) MenuTick();
         CaptionsTick();
         NavTick();
+        ObjectiveTick();
     } __except (EXCEPTION_EXECUTE_HANDLER) {
         static int crashes = 0;
         if (crashes++ < 5) Log("tick: exception 0x%08lx caught", GetExceptionCode());
@@ -236,6 +239,8 @@ public:
         SynthInit();
         AudioInit();
         NavInit();
+        EntsInit();
+        ObjectiveInit();
         MenuInit();
         InstallHook();
         if (!HasLaunchFlag("-p2a_nopaintcap")) PaintCapInstall();
@@ -282,6 +287,7 @@ public:
     {
         Log("level shutdown");
         NavLevelEnd();
+        ObjectiveLevelEnd();
     }
     void ClientFullyConnect(void *) override {}
     void ClientActive(void *) override
@@ -289,6 +295,7 @@ public:
         Log("client active");
         CaptionsPlayerActive();
         NavLevelStart();
+        ObjectiveLevelStart();
     }
     void ClientDisconnect(void *) override {}
     void ClientPutInServer(void *, char const *) override {}

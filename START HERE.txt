@@ -14,9 +14,12 @@ PORTAL 2 ACCESS - START HERE
    south. Shift+Up and Shift+Down look up or down in 45 degree steps: level, up 45, straight up.
    F1 says which way you face and how far up or down you look.
    While you look up or down, a tone plays: higher the further up you look, lower looking down.
-   Both sounds are CalmSynth patches in portal2\addons\portal2_access\sounds (turn.calmsynth and
-   look.calmsynth), played live. To replace the blip with a recording, put a turn.wav there.
-   Turn tone, look tone and their volumes are in the Ctrl+M settings.
+   When the game wants you to stand somewhere or look at something, a pad plays from that
+   direction. It gets brighter and fuller as you get nearer, and resolves into a major chord
+   when you have done it.
+   The sounds are CalmSynth patches in portal2\addons\portal2_access\sounds (turn, look and
+   objective .calmsynth), played live. To replace the blip with a recording, put a turn.wav there.
+   Turn tone, look tone, objective sound and their volumes are in the Ctrl+M settings.
    Ctrl+M opens the mod settings: Up and Down to move, Enter to switch a setting on or off,
    Escape to close. While it is open the game does not get your keys.
 6. In Options, Keyboard/Mouse, Edit Keys/Buttons: Enter, then press the new key, to change a binding.

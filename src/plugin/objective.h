@@ -1,0 +1,14 @@
+#pragma once
+
+namespace p2a {
+
+// The objective sound: while the map waits on the player to stand somewhere or look at something
+// (an enabled ai_script_conditions with a player-to-target test), a pad plays from that target's
+// direction. Nearer, it opens up: the low-pass rises and the chord grows F, C, G, B flat, high C.
+void ObjectiveInit();
+void ObjectiveLevelStart();
+void ObjectiveLevelEnd();
+void ObjectiveTick();
+void ObjectiveStop();
+
+} // namespace p2a

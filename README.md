@@ -30,8 +30,14 @@ mod calls +Y north, as Hammer's top view does.
 While you look up or down, a tone plays, higher the further up you look: an octave above the middle
 looking straight up, an octave below straight down. It stops a moment after the view settles.
 
-Both cues are synthesized live by CalmSynth's engine (`cuesynth.dll`), from the patches
-`sounds\turn.calmsynth` and `sounds\look.calmsynth`; edit those with CalmSynth to change the sound. A
+When the game waits for you to stand somewhere or look at something (the painting in the first
+room, the ceiling and floor checks), a pad plays from that direction. Nearer, its filter opens and
+the chord grows: F, then C, G, B flat and a high C when you are there. Looking-only checks count
+nearer as looking closer to the spot. When the check is done, the pad resolves into F major
+(F A C F A C) and fades.
+
+All three cues are synthesized live by CalmSynth's engine (`cuesynth.dll`), from the patches
+`sounds\turn.calmsynth`, `sounds\look.calmsynth` and `sounds\objective.calmsynth`; edit those with CalmSynth to change the sound. A
 `sounds\turn.wav` replaces the turn blip with a recording. Without cuesynth.dll the turn blip falls
 back to a built-in one and the look tone is silent.
 

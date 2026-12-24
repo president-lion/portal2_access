@@ -28,6 +28,8 @@ const Item kItems[] = {
     {str::SetTurnToneVolume, nullptr, &Settings::turnToneVolume},
     {str::SetLookTone, &Settings::lookTone, nullptr},
     {str::SetLookToneVolume, nullptr, &Settings::lookToneVolume},
+    {str::SetObjective, &Settings::objectiveSound, nullptr},
+    {str::SetObjectiveVolume, nullptr, &Settings::objectiveVolume},
 };
 const int kCount = sizeof kItems / sizeof kItems[0];
 

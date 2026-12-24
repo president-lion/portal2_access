@@ -13,6 +13,8 @@ struct Settings {
     int turnToneVolume = 40;   // percent
     bool lookTone = true;      // a tone while looking up or down, higher the further up
     int lookToneVolume = 40;   // percent
+    bool objectiveSound = true; // a pad that brightens as you near the current objective
+    int objectiveVolume = 50;   // percent
 };
 extern Settings settings;
 

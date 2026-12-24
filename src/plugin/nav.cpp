@@ -211,6 +211,9 @@ void NavSayFacing()
     Speak(buf);
 }
 
+bool NavGetAngles(float &pitch, float &yaw) { return GetAngles(pitch, yaw); }
+bool NavInLevel() { return g_inLevel; }
+
 void NavSetAngles(float pitch, float yaw)
 {
     if (!g.engineClient) return;

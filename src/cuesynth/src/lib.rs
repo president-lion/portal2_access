@@ -15,6 +15,26 @@ pub struct Synth {
     document: Document,
     queue: Mutex<Vec<Played>>,
     events: Vec<Event>,
+    /// Pitch bend and macros glide to where they were set over the next block, in steps of
+    /// [`STEP`] samples, so a value moved once a block does not step audibly.
+    bend: Glide,
+    macros: Vec<(usize, Glide)>,
+    rate: f64,
+}
+
+const STEP: usize = 16;
+const GLIDE_SECONDS: f64 = 0.03;
+
+#[derive(Clone, Copy)]
+struct Glide {
+    now: f32,
+    target: f32,
+}
+
+impl Glide {
+    fn new(v: f32) -> Self {
+        Glide { now: v, target: v }
+    }
 }
 
 fn load(text: &str, sample_rate: f64) -> Result<Synth, String> {
@@ -23,7 +43,16 @@ fn load(text: &str, sample_rate: f64) -> Result<Synth, String> {
     let mut engine = Engine::new();
     let mut planner = Planner::with_tasks(EngineConfig::at(sample_rate), 1);
     drop(engine.install(planner.plan(&document)));
-    Ok(Synth { engine, planner, document, queue: Mutex::new(Vec::new()), events: Vec::new() })
+    Ok(Synth {
+        engine,
+        planner,
+        document,
+        queue: Mutex::new(Vec::new()),
+        events: Vec::new(),
+        bend: Glide::new(0.0),
+        macros: Vec::new(),
+        rate: sample_rate,
+    })
 }
 
 /// Opens a patch from its file text (UTF-8, a .calmsynth file). Returns null on failure; when
@@ -100,8 +129,39 @@ pub extern "C" fn cs_process(s: *mut Synth, left: *mut f32, right: *mut f32, fra
     s.events.clear();
     if let Ok(mut q) = s.queue.lock() {
         for p in q.drain(..) {
-            s.events.push(Event { at: 0, played: p });
+            match p {
+                Played::Bend { value } => s.bend.target = value,
+                Played::Macro { index, value } => match s.macros.iter_mut().find(|(i, _)| *i == index) {
+                    Some((_, g)) => g.target = value,
+                    None => s.macros.push((index, Glide { now: value, target: value })),
+                },
+                _ => s.events.push(Event { at: 0, played: p }),
+            }
         }
+    }
+    // Bend and macros follow their targets with a 30 ms one-pole glide, a value every STEP
+    // samples: the game moves the view in steps once a frame, and this smooths them out.
+    let k = 1.0 - (-(STEP as f64) / (GLIDE_SECONDS * s.rate)).exp() as f32;
+    let mut at = 0;
+    while at < frames {
+        let b = &mut s.bend;
+        if b.now != b.target || at == 0 {
+            b.now += (b.target - b.now) * k;
+            if (b.target - b.now).abs() < 1e-5 {
+                b.now = b.target;
+            }
+            s.events.push(Event { at, played: Played::Bend { value: b.now } });
+        }
+        for (index, g) in &mut s.macros {
+            if g.now != g.target || at == 0 {
+                g.now += (g.target - g.now) * k;
+                if (g.target - g.now).abs() < 1e-5 {
+                    g.now = g.target;
+                }
+                s.events.push(Event { at, played: Played::Macro { index: *index, value: g.now } });
+            }
+        }
+        at += STEP;
     }
     s.engine.process(&s.events, l, r);
     // A module whose state ran away is built anew, as the plugin does.

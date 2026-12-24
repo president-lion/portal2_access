@@ -70,6 +70,8 @@ constexpr const char *SetTurnTone = "Turn tone";
 constexpr const char *SetTurnToneVolume = "Turn tone volume";
 constexpr const char *SetLookTone = "Look tone";
 constexpr const char *SetLookToneVolume = "Look tone volume";
+constexpr const char *SetObjective = "Objective sound";
+constexpr const char *SetObjectiveVolume = "Objective sound volume";
 
 // Facing and looking.
 constexpr const char *LookLevel = "level";
