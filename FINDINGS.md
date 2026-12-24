@@ -179,6 +179,13 @@ IMemAlloc: 5 Free(void*) (verified: `ret 4`; index 4 is the debug Free with `ret
   fine, climbs over 18 not). sp_a1_intro3: the pit floor is about 113 below the gun platform; the
   fixed orange (portal_orange_2) opens onto a ledge at -256; walking on after coming out drops you
   back in. Test aid: inbox "spots" logs every portalable spot in sight to logs\spots.log.
+- Walking into a portal on a leaning pit wall (sp_a1_intro3, portal pitch -12.5): the player stops
+  34 out and needs a jump; at pitch -10 on another part of the wall walking in works. A box trace
+  stops 33.5 out at both, so it cannot tell: things.cpp marks a portal "needs a jump" after 0.3 s of
+  pushing forward on its line at under 40 u/s. Ledges: a line trace down misses narrow ledges the
+  player still stands on; use a 32 unit box (bump.cpp FloorAt). sp_a1_intro3 orange_2 opens onto a
+  ledge from y 2296 to about 2150 at z -256; walking out at 175 u/s you are off it in 0.8 s.
+  Test aid: inbox "track N" logs position, velocity and yaw every tick to logs\track.log.
 - Portal shots (portalshot.cpp): a rising IN_ATTACK (1) / IN_ATTACK2 (2048) in player m_nButtons
   with weapon_portalgun m_bCanFirePortal1/2; the gun places the portal in the same frame as the
   shot, so compare against the previous tick's snapshot. A prop_portal's origin is the middle of

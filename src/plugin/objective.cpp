@@ -8,6 +8,7 @@
 #include <ctype.h>
 #include "spatial.h"
 #include "trace.h"
+#include "things.h"
 #include <unordered_set>
 #include "synth.h"
 #include <math.h>
@@ -675,7 +676,8 @@ bool TutorialActive(Objective &o)
         o.at = c;
         o.proximity = 40;
         o.fov = 360;
-        o.what = "your blue portal: walk in, and stop once through";
+        bool jump = ThingsPortalNeedsJump(p.second, c);
+        o.what = jump ? "your blue portal: jump into it, and stop once through" : "your blue portal: walk in, and stop once through";
         return true;
     }
     double t = Now();

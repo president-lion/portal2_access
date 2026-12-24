@@ -114,7 +114,8 @@ bool Reachable(void *portal, const Vec3 &eye, const Vec3 &at)
 // is about 64 wide and you are 32, so you have to come at it along its middle: while you are off
 // that line, `toward` is a point out on the line in front of it (halfway between you and the wall,
 // at least 40 out), so heading for the sound brings you onto it; once on the line, the portal
-// itself. Returns 0 (not enterable), 1 (lining up) or 2 (on the line and facing in: walk straight).
+// itself. Returns 0 (not enterable), 1 (lining up), 2 (on the line and facing in: walk straight) or
+// 3 (the same, but you have to jump in: the wall leans or has a lip below the hole).
 const float kEnterRange = 250;
 // How far either side of the middle line you still fit through: the hole is 64 wide and you are a
 // 32 unit box that does not turn, so on a wall at 45 degrees your corners reach 22.6 units sideways
@@ -129,6 +130,55 @@ const SynthStep kXyloBlueIn[] = {{0, kBlueKey + 24, 0.9f, 0.06}, {0.125, kBlueKe
                                  {0.25, kBlueKey + 24, 0.9f, 0.06}, {0.375, kBlueKey + 24, 0.9f, 0.06}};
 const SynthStep kXyloOrangeIn[] = {{0, kOrangeKey + 24, 0.9f, 0.06}, {0.125, kOrangeKey + 24, 0.9f, 0.06},
                                    {0.25, kOrangeKey + 24, 0.9f, 0.06}, {0.375, kOrangeKey + 24, 0.9f, 0.06}};
+// Straight in, but you must jump: the 16ths hop up an octave every other note.
+const SynthStep kXyloBlueJump[] = {{0, kBlueKey + 24, 0.9f, 0.06}, {0.125, kBlueKey + 36, 0.9f, 0.06},
+                                   {0.25, kBlueKey + 24, 0.9f, 0.06}, {0.375, kBlueKey + 36, 0.9f, 0.06}};
+const SynthStep kXyloOrangeJump[] = {{0, kOrangeKey + 24, 0.9f, 0.06}, {0.125, kOrangeKey + 36, 0.9f, 0.06},
+                                     {0.25, kOrangeKey + 24, 0.9f, 0.06}, {0.375, kOrangeKey + 36, 0.9f, 0.06}};
+
+// Portals you were stopped short of while walking straight in (a leaning wall or a lip below the
+// hole: the game decides, a trace cannot tell): from then on they ask for a jump. Kept by entity
+// and place, so a portal shot somewhere else starts fresh.
+struct JumpPortal {
+    void *e;
+    Vec3 at;
+};
+std::vector<JumpPortal> g_jump;
+double g_stuckSince = 0;
+
+bool NeedsJump(void *portal, const Vec3 &c)
+{
+    for (auto &j : g_jump) {
+        float dx = j.at.x - c.x, dy = j.at.y - c.y, dz = j.at.z - c.z;
+        if (j.e == portal && dx * dx + dy * dy + dz * dz < 4 * 4) return true;
+    }
+    return false;
+}
+
+// Walking straight in: pushing forward, close in front, barely moving toward it for 0.3 s.
+void WatchStuck(void *portal, const Vec3 &c, float nx, float ny, const Vec3 &feet, float front)
+{
+    void *p = EntAt(1);
+    int buttons = 0;
+    Vec3 v = {0, 0, 0};
+    double t = Now();
+    if (!p || !EntRead(p, "m_nButtons", buttons) || !(buttons & 8) || front > 64 || NeedsJump(portal, c)) {
+        g_stuckSince = 0;
+        return;
+    }
+    EntRead(p, "m_vecAbsVelocity", v);
+    if (-(v.x * nx + v.y * ny) > 40) {
+        g_stuckSince = 0;
+        return;
+    }
+    if (!g_stuckSince) g_stuckSince = t;
+    if (t - g_stuckSince < 0.3) return;
+    g_jump.push_back({portal, c});
+    g_stuckSince = 0;
+    char line[128];
+    _snprintf_s(line, _TRUNCATE, "thing portal at %.0f %.0f %.0f: stopped %.0f out walking in, needs a jump", c.x, c.y, c.z, front);
+    LogTo("scan.log", line);
+}
 
 int Enterable(void *portal, const Vec3 &eye, const Vec3 &centre, float yaw, Vec3 &toward)
 {
@@ -156,7 +206,10 @@ int Enterable(void *portal, const Vec3 &eye, const Vec3 &centre, float yaw, Vec3
         if (front > 8 && fabsf(side) <= OnLine(nx, ny)) {
             toward = centre;
             float fx = cosf(yaw / deg), fy = sinf(yaw / deg);
-            if (-(fx * nx + fy * ny) >= kFacingIn) mode = 2;
+            if (-(fx * nx + fy * ny) >= kFacingIn) {
+                WatchStuck(portal, centre, nx, ny, feet, front);
+                mode = NeedsJump(portal, centre) ? 3 : 2;
+            }
         } else {
             float out = front * 0.5f > 40 ? front * 0.5f : 40;
             toward = {centre.x + nx * out, centre.y + ny * out, centre.z};
@@ -214,8 +267,11 @@ void ThingsInit()
     g_xyloOrange = SynthLoad("xylo");
 }
 
+bool ThingsPortalNeedsJump(void *portal, const Vec3 &centre) { return NeedsJump(portal, centre); }
+
 void ThingsLevelStart()
 {
+    g_jump.clear();
     HeardReset();
     g_lastScan = 0;
     g_wasPressed.clear();
@@ -382,10 +438,10 @@ void ThingsTick()
         const Item *item;
         int state;
         Vec3 at;
-        const SynthStep *steps, *stepsIn;
+        const SynthStep *steps, *stepsIn, *stepsJump;
         const char *name;
-    } xs[] = {{g_xyloBlue, g_xyloBlueOn, blue, blueState, blueAt, kXyloBlue, kXyloBlueIn, "blue"},
-              {g_xyloOrange, g_xyloOrangeOn, orange, orangeState, orangeAt, kXyloOrange, kXyloOrangeIn, "orange"}};
+    } xs[] = {{g_xyloBlue, g_xyloBlueOn, blue, blueState, blueAt, kXyloBlue, kXyloBlueIn, kXyloBlueJump, "blue"},
+              {g_xyloOrange, g_xyloOrangeOn, orange, orangeState, orangeAt, kXyloOrange, kXyloOrangeIn, kXyloOrangeJump, "orange"}};
     for (auto &x : xs) {
         Vec3 toward;
         int want = x.cue && x.state == 1 ? Enterable(x.item->e, eye, x.at, yaw, toward) : 0;
@@ -393,10 +449,11 @@ void ThingsTick()
             Where tw = Locate(eye, pitch, yaw, toward);
             SynthLevel(x.cue, settings.portalVolume / 100.0f * duck, tw.pan);
             if (x.on != want) {
-                if (want == 2) SynthLoop(x.cue, x.stepsIn, 4, 0.5, false);
+                if (want == 3) SynthLoop(x.cue, x.stepsJump, 4, 0.5, false);
+                else if (want == 2) SynthLoop(x.cue, x.stepsIn, 4, 0.5, false);
                 else SynthLoop(x.cue, x.steps, 2, 0.5, false);
                 _snprintf_s(line, _TRUNCATE, "thing %s portal %s, pan %.2f, toward %.0f %.0f %.0f, portal %.0f %.0f %.0f, eye %.0f %.0f, yaw %.0f",
-                            x.name, want == 2 ? "straight in" : "lining up", tw.pan, toward.x, toward.y, toward.z, x.at.x, x.at.y, x.at.z, eye.x,
+                            x.name, want == 3 ? "jump in" : want == 2 ? "straight in" : "lining up", tw.pan, toward.x, toward.y, toward.z, x.at.x, x.at.y, x.at.z, eye.x,
                             eye.y, yaw);
                 LogTo("scan.log", line);
             }

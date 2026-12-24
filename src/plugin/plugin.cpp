@@ -141,6 +141,23 @@ void PollKeys()
     }
 }
 
+// ---- test aid: inbox "track N" logs the player's position, velocity and view every tick for N
+// seconds to logs\track.log.
+double g_trackUntil = 0;
+void TrackTick()
+{
+    if (Now() > g_trackUntil) return;
+    void *p = EntAt(1);
+    Vec3 o, v = {0, 0, 0};
+    float pitch = 0, yaw = 0;
+    if (!p || !EntOrigin(p, o)) return;
+    EntRead(p, "m_vecAbsVelocity", v);
+    NavGetAngles(pitch, yaw);
+    char line[160];
+    _snprintf_s(line, _TRUNCATE, "pos %.0f %.0f %.0f vel %.0f %.0f %.0f yaw %.0f", o.x, o.y, o.z, v.x, v.y, v.z, yaw);
+    LogTo("track.log", line);
+}
+
 // ---- test inbox: a silent test run (-p2a_test) reads commands from logs\test_in.txt.
 long g_inboxPos = 0;
 double g_lastInbox = 0;
@@ -207,6 +224,8 @@ void PollInbox()
             EntDumpFields(line.c_str() + 7);
         else if (line == "spots")
             SonarDumpSpots();
+        else if (line.rfind("track ", 0) == 0)
+            g_trackUntil = Now() + atof(line.c_str() + 6);
         else if (line.rfind("mark ", 0) == 0)
             LogTo("speech.log", line.c_str());
         else if (line == "quit")
@@ -229,6 +248,7 @@ void Tick()
         BumpTick();
         SonarTick();
         PortalShotTick();
+        TrackTick();
     } __except (EXCEPTION_EXECUTE_HANDLER) {
         static int crashes = 0;
         if (crashes++ < 5) Log("tick: exception 0x%08lx caught", GetExceptionCode());

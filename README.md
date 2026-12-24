@@ -105,6 +105,17 @@ would not take a portal.
 Walking into a wall plays a kick from the wall's side, and again every 0.7 seconds while you keep
 pushing.
 
+Walking toward a drop (more than a jump's height, where you would no longer stand) plays a low dark
+pulse from that side: 8ths about 2.5 metres before the edge, 16ths right at it. Stop or turn. It
+follows the wall bump setting and volume.
+
+Coming out of a portal plays a quick rising run on the xylophone. Exits often open onto a small
+ledge, so let go of forward when you hear it.
+
+If you walk straight at a portal (the xylophone in 16ths) and stop short of it, because the wall
+leans or there is a lip below the hole, the xylophone switches to 16ths that hop up an octave every
+other note, and Home says to jump into it: hold forward and jump.
+
 The chamber sign is read when the map switches it on, as you come to it, not when the level loads.
 
 All three cues are synthesized live by CalmSynth's engine (`cuesynth.dll`), from the patches

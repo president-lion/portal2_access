@@ -22,9 +22,96 @@ const double kRepeat = 0.7;
 const int IN_FORWARD = 1 << 3, IN_BACK = 1 << 4, IN_MOVELEFT = 1 << 9, IN_MOVERIGHT = 1 << 10;
 const SynthStep kKick[] = {{0, kKickKey, 1.0f, 0.12}};
 
+// Coming out of a portal: a quick rising run on the xylophone, the moment you are through.
+SynthCue *g_through = nullptr;
+const SynthStep kThrough[] = {{0, 84, 0.9f, 0.05}, {0.05, 88, 0.9f, 0.05}, {0.1, 91, 0.9f, 0.05}, {0.15, 96, 0.9f, 0.1}};
+Vec3 g_lastPos = {0, 0, 0};
+bool g_havePos = false;
+
+// A drop ahead: while you walk toward an edge with more than a jump's height below it, a low dark
+// pulse in 8ths from that side, faster when it is right in front of your feet.
+SynthCue *g_ledge = nullptr;
+int g_ledgeOn = 0; // 0 off, 1 near (8ths), 2 at the edge (16ths)
+const SynthStep kLedgeNear[] = {{0, 45, 0.9f, 0.1}, {0.25, 45, 0.9f, 0.1}};
+const SynthStep kLedgeEdge[] = {{0, 45, 1.0f, 0.06}, {0.125, 45, 1.0f, 0.06}, {0.25, 45, 1.0f, 0.06}, {0.375, 45, 1.0f, 0.06}};
+
+void LedgeOff()
+{
+    if (g_ledgeOn && g_ledge) SynthLoopStop(g_ledge);
+    g_ledgeOn = 0;
+}
+
+// Would you still stand here (the player's footprint, x and y)? Floor within 72 below your feet
+// under any part of a 32 unit box: what the game itself stands you on.
+bool FloorAt(const Vec3 &feet, float x, float y)
+{
+    Vec3 a = {x, y, feet.z + 18}, b = {x, y, feet.z - 72}, half = {15.9f, 15.9f, 1};
+    TraceHit h;
+    if (!TraceBox(a, b, half, kMaskPlayerSolid, h)) return true;
+    return h.fraction < 1 || h.startSolid;
+}
+
+void AwareTick(void *p, const Vec3 &o, int buttons, float yaw)
+{
+    double t = Now();
+    if (g_havePos) {
+        float dx = o.x - g_lastPos.x, dy = o.y - g_lastPos.y, dz = o.z - g_lastPos.z;
+        if (dx * dx + dy * dy + dz * dz > 64 * 64 && g_through) {
+            SynthLevel(g_through, settings.portalVolume / 100.0f, 0);
+            SynthLoop(g_through, kThrough, 4, 0.4, true);
+            LogTo("nav.log", "through a portal");
+        }
+    }
+    g_lastPos = o;
+    g_havePos = true;
+    // Where you are heading: the keys you hold, else how you are moving.
+    const float deg = 57.2957795f;
+    float fwd = (buttons & IN_FORWARD ? 1.f : 0.f) - (buttons & IN_BACK ? 1.f : 0.f);
+    float side = (buttons & IN_MOVERIGHT ? 1.f : 0.f) - (buttons & IN_MOVELEFT ? 1.f : 0.f);
+    float cy = cosf(yaw / deg), sy = sinf(yaw / deg);
+    float wx = fwd * cy + side * sy, wy = fwd * sy - side * cy;
+    Vec3 v = {0, 0, 0};
+    EntRead(p, "m_vecAbsVelocity", v);
+    uint32_t ground = 0xFFFFFFFF;
+    EntRead(p, "m_hGroundEntity", ground);
+    float len = sqrtf(wx * wx + wy * wy);
+    if (len < 0.1f) {
+        wx = v.x;
+        wy = v.y;
+        len = sqrtf(wx * wx + wy * wy);
+        if (len < 40) len = 0;
+    }
+    if (!g_ledge || len == 0 || ground == 0xFFFFFFFF || !settings.wallBump) {
+        LedgeOff();
+        return;
+    }
+    wx /= len;
+    wy /= len;
+    int want = 0;
+    if (!FloorAt(o, o.x + wx * 32, o.y + wy * 32)) want = 2;
+    else if (!FloorAt(o, o.x + wx * 96, o.y + wy * 96)) want = 1;
+    if (want) {
+        float rel = atan2f(wy, wx) - yaw / deg;
+        SynthLevel(g_ledge, settings.wallBumpVolume / 100.0f, -sinf(rel));
+        if (want != g_ledgeOn) {
+            if (want == 2) SynthLoop(g_ledge, kLedgeEdge, 4, 0.5, false);
+            else SynthLoop(g_ledge, kLedgeNear, 2, 0.5, false);
+            LogTo("nav.log", want == 2 ? "ledge: at the edge" : "ledge: drop ahead");
+        }
+        g_ledgeOn = want;
+    } else
+        LedgeOff();
+    (void)t;
+}
+
 } // namespace
 
-void BumpInit() { g_kick = SynthLoad("kick"); }
+void BumpInit()
+{
+    g_kick = SynthLoad("kick");
+    g_through = SynthLoad("xylo");
+    g_ledge = SynthLoad("sonar_dark");
+}
 
 void BumpTick()
 {
@@ -32,6 +119,16 @@ void BumpTick()
     double t = Now();
     if (t - g_lastTick < 0.03) return;
     g_lastTick = t;
+    if (!NavInLevel() || GameUIVisible()) {
+        LedgeOff();
+        g_havePos = false;
+    } else {
+        void *pl = EntAt(1);
+        int b = 0;
+        Vec3 po;
+        float pp, py;
+        if (pl && EntRead(pl, "m_nButtons", b) && EntOrigin(pl, po) && NavGetAngles(pp, py)) AwareTick(pl, po, b, py);
+    }
     if (!settings.wallBump || !NavInLevel() || GameUIVisible()) {
         g_touching = false;
         return;

@@ -11,5 +11,7 @@ void ThingsInit();
 void ThingsLevelStart();
 void ThingsLevelEnd();
 void ThingsTick();
+// A portal you were stopped short of walking straight into: it needs a jump.
+bool ThingsPortalNeedsJump(void *portal, const struct Vec3 &centre);
 
 } // namespace p2a
