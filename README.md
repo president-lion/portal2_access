@@ -65,8 +65,11 @@ Things in the chamber, the nearest of each, the same way:
   partner is open and nothing like glass or a grate is in the way) sounds bright; one that is
   closed off sounds muffled. When you are lined up to go into one on foot (a wall portal at walking
   height or a floor portal at or below you, within about 6 metres, nothing in the way), its note
-  plays on a xylophone in 8ths from the way in: the portal itself from in front, otherwise the spot
-  in front of it.
+  plays on a xylophone from the way in. The hole is only a little wider than you, so you have to
+  come at it along its middle: while you are off that line, the xylophone plays in 8ths from a point
+  out on the line in front of the portal, so heading for it brings you onto the line. Once you are on
+  the line and facing in, it switches to 16ths from the portal itself: walk straight forward. On a
+  wall at an angle the line is narrower.
 
 Only things in the area you are in are heard (in a clear line you could walk or reach along, or in
 one the last two seconds, or right next to you): walls, glass and grates all cut them off, so the

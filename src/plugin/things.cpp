@@ -32,7 +32,7 @@ double g_lastScan = 0, g_lastTick = 0;
 bool g_pluckOn = false;
 bool g_glassOn = false, g_pulseOn = false, g_blueOn = false, g_orangeOn = false, g_blueShutOn = false, g_orangeShutOn = false;
 SynthCue *g_xyloBlue = nullptr, *g_xyloOrange = nullptr;
-bool g_xyloBlueOn = false, g_xyloOrangeOn = false;
+int g_xyloBlueOn = 0, g_xyloOrangeOn = 0; // 0 off, 1 lining up (8ths), 2 straight in (16ths)
 int g_blueState = 0, g_orangeState = 0; // 0 none, 1 open to you, 2 closed off
 void *g_pulseAt = nullptr, *g_glassAt = nullptr;
 
@@ -110,14 +110,27 @@ bool Reachable(void *portal, const Vec3 &eye, const Vec3 &at)
 }
 
 // Lined up to enter: a wall portal at walking height or a floor portal at or below your feet,
-// within reach on foot, with nothing in the way. `toward` is where to head to go in: the portal
-// itself from in front of it, otherwise the spot in front of it.
+// within reach on foot, with nothing in the way. `toward` is where to head to go in. A wall portal
+// is about 64 wide and you are 32, so you have to come at it along its middle: while you are off
+// that line, `toward` is a point out on the line in front of it (halfway between you and the wall,
+// at least 40 out), so heading for the sound brings you onto it; once on the line, the portal
+// itself. Returns 0 (not enterable), 1 (lining up) or 2 (on the line and facing in: walk straight).
 const float kEnterRange = 250;
-// The xylophone plays each portal's own note, two octaves up, in 8ths.
+// How far either side of the middle line you still fit through: the hole is 64 wide and you are a
+// 32 unit box that does not turn, so on a wall at 45 degrees your corners reach 22.6 units sideways
+// and only about 9 units of room are left.
+float OnLine(float nx, float ny) { float r = 32 - 16 * (fabsf(nx) + fabsf(ny)); return r - 3 > 3 ? r - 3 : 3; }
+const float kFacingIn = 0.94f; // cos 20 degrees
+// The xylophone plays each portal's own note, two octaves up: 8ths while lining up, 16ths when you
+// are on the line and facing in.
 const SynthStep kXyloBlue[] = {{0, kBlueKey + 24, 0.8f, 0.08}, {0.25, kBlueKey + 24, 0.8f, 0.08}};
 const SynthStep kXyloOrange[] = {{0, kOrangeKey + 24, 0.8f, 0.08}, {0.25, kOrangeKey + 24, 0.8f, 0.08}};
+const SynthStep kXyloBlueIn[] = {{0, kBlueKey + 24, 0.9f, 0.06}, {0.125, kBlueKey + 24, 0.9f, 0.06},
+                                 {0.25, kBlueKey + 24, 0.9f, 0.06}, {0.375, kBlueKey + 24, 0.9f, 0.06}};
+const SynthStep kXyloOrangeIn[] = {{0, kOrangeKey + 24, 0.9f, 0.06}, {0.125, kOrangeKey + 24, 0.9f, 0.06},
+                                   {0.25, kOrangeKey + 24, 0.9f, 0.06}, {0.375, kOrangeKey + 24, 0.9f, 0.06}};
 
-bool Enterable(void *portal, const Vec3 &eye, const Vec3 &centre, Vec3 &toward)
+int Enterable(void *portal, const Vec3 &eye, const Vec3 &centre, float yaw, Vec3 &toward)
 {
     Vec3 feet;
     void *p = EntAt(1);
@@ -129,25 +142,34 @@ bool Enterable(void *portal, const Vec3 &eye, const Vec3 &centre, Vec3 &toward)
     float dx = centre.x - feet.x, dy = centre.y - feet.y;
     if (dx * dx + dy * dy > kEnterRange * kEnterRange) return false;
     float up = centre.z - feet.z;
+    int mode = 1;
     if (f.z > 0.7f) { // floor portal: walk or drop in
-        if (up > 8 || up < -kEnterRange) return false;
+        if (up > 8 || up < -kEnterRange) return 0;
         toward = centre;
+        if (dx * dx + dy * dy < 12 * 12) mode = 2;
     } else if (fabsf(f.z) < 0.5f) { // wall portal: its middle at walking height
-        if (up < 20 || up > 100) return false;
-        float front = (feet.x - centre.x) * f.x + (feet.y - centre.y) * f.y;
-        if (front > 24)
+        if (up < 20 || up > 100) return 0;
+        float flen = sqrtf(f.x * f.x + f.y * f.y);
+        float nx = f.x / flen, ny = f.y / flen;
+        float front = (feet.x - centre.x) * nx + (feet.y - centre.y) * ny;
+        float side = (feet.x - centre.x) * -ny + (feet.y - centre.y) * nx;
+        if (front > 8 && fabsf(side) <= OnLine(nx, ny)) {
             toward = centre;
-        else
-            toward = {centre.x + f.x * 48, centre.y + f.y * 48, centre.z};
+            float fx = cosf(yaw / deg), fy = sinf(yaw / deg);
+            if (-(fx * nx + fy * ny) >= kFacingIn) mode = 2;
+        } else {
+            float out = front * 0.5f > 40 ? front * 0.5f : 40;
+            toward = {centre.x + nx * out, centre.y + ny * out, centre.z};
+        }
     } else {
-        return false; // ceiling or steep: not on foot
+        return 0; // ceiling or steep: not on foot
     }
     TraceHit hit;
     Vec3 waist = {feet.x, feet.y, feet.z + 36};
-    if (!TraceLine(waist, toward, kMaskPlayerSolid, portal, hit)) return true;
-    if (hit.fraction >= 0.999f) return true;
+    if (!TraceLine(waist, toward, kMaskPlayerSolid, portal, hit)) return mode;
+    if (hit.fraction >= 0.999f) return mode;
     float ex = hit.end.x - toward.x, ey = hit.end.y - toward.y, ez = hit.end.z - toward.z;
-    return ex * ex + ey * ey + ez * ez < 40 * 40;
+    return ex * ex + ey * ey + ez * ez < 40 * 40 ? mode : 0;
 }
 
 void Log1(const char *what, void *e, const Where &w)
@@ -167,7 +189,7 @@ void AllOff()
     g_blueState = g_orangeState = 0;
     if (g_xyloBlueOn) SynthLoopStop(g_xyloBlue);
     if (g_xyloOrangeOn) SynthLoopStop(g_xyloOrange);
-    g_xyloBlueOn = g_xyloOrangeOn = false;
+    g_xyloBlueOn = g_xyloOrangeOn = 0;
     if (g_pulseOn) SynthLoopStop(g_pulse);
     g_pulseOn = false;
     if (g_pluckOn && g_glassPluck) SynthLoopStop(g_glassPluck);
@@ -231,7 +253,9 @@ void ThingsTick()
     Where cw = {}, bw = {}, blw = {}, ow = {};
     Vec3 blueAt = {}, orangeAt = {};
     for (auto &it : g_items) {
-        if (EntAt(it.slot) != it.e || !EntCentre(it.e, at)) continue;
+        if (EntAt(it.slot) != it.e) continue;
+        // A portal's origin is the middle of its hole; its bounds are not (they sit 32 units off).
+        if (it.kind == Portal ? !EntOrigin(it.e, at) : !EntCentre(it.e, at)) continue;
         Where w = Locate(eye, pitch, yaw, at);
         // Portals are heard through glass (muffled when closed off); everything else only in this area.
         bool heard = Heard(it.e, eye, at, w.dist, it.kind == Portal ? kMaskVisible : kMaskSolid);
@@ -354,24 +378,26 @@ void ThingsTick()
     // Lined up to go in: the portal's note on a xylophone, from the way in.
     struct X {
         SynthCue *cue;
-        bool &on;
+        int &on;
         const Item *item;
         int state;
         Vec3 at;
-        const SynthStep *steps;
+        const SynthStep *steps, *stepsIn;
         const char *name;
-    } xs[] = {{g_xyloBlue, g_xyloBlueOn, blue, blueState, blueAt, kXyloBlue, "blue"},
-              {g_xyloOrange, g_xyloOrangeOn, orange, orangeState, orangeAt, kXyloOrange, "orange"}};
+    } xs[] = {{g_xyloBlue, g_xyloBlueOn, blue, blueState, blueAt, kXyloBlue, kXyloBlueIn, "blue"},
+              {g_xyloOrange, g_xyloOrangeOn, orange, orangeState, orangeAt, kXyloOrange, kXyloOrangeIn, "orange"}};
     for (auto &x : xs) {
         Vec3 toward;
-        bool want = x.cue && x.state == 1 && Enterable(x.item->e, eye, x.at, toward);
+        int want = x.cue && x.state == 1 ? Enterable(x.item->e, eye, x.at, yaw, toward) : 0;
         if (want) {
             Where tw = Locate(eye, pitch, yaw, toward);
             SynthLevel(x.cue, settings.portalVolume / 100.0f * duck, tw.pan);
-            if (!x.on) {
-                SynthLoop(x.cue, x.steps, 2, 0.5, false);
-                _snprintf_s(line, _TRUNCATE, "thing %s portal lined up, pan %.2f, toward %.0f %.0f %.0f, portal %.0f %.0f %.0f, eye %.0f %.0f, yaw %.0f",
-                            x.name, tw.pan, toward.x, toward.y, toward.z, x.at.x, x.at.y, x.at.z, eye.x, eye.y, yaw);
+            if (x.on != want) {
+                if (want == 2) SynthLoop(x.cue, x.stepsIn, 4, 0.5, false);
+                else SynthLoop(x.cue, x.steps, 2, 0.5, false);
+                _snprintf_s(line, _TRUNCATE, "thing %s portal %s, pan %.2f, toward %.0f %.0f %.0f, portal %.0f %.0f %.0f, eye %.0f %.0f, yaw %.0f",
+                            x.name, want == 2 ? "straight in" : "lining up", tw.pan, toward.x, toward.y, toward.z, x.at.x, x.at.y, x.at.z, eye.x,
+                            eye.y, yaw);
                 LogTo("scan.log", line);
             }
         } else if (x.on) {

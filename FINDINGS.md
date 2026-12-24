@@ -181,7 +181,11 @@ IMemAlloc: 5 Free(void*) (verified: `ret 4`; index 4 is the debug Free with `ret
   back in. Test aid: inbox "spots" logs every portalable spot in sight to logs\spots.log.
 - Portal shots (portalshot.cpp): a rising IN_ATTACK (1) / IN_ATTACK2 (2048) in player m_nButtons
   with weapon_portalgun m_bCanFirePortal1/2; the gun places the portal in the same frame as the
-  shot, so compare against the previous tick's snapshot. Player portals: prop_portal with
+  shot, so compare against the previous tick's snapshot. A prop_portal's origin is the middle of
+  its hole; m_vecMins/Maxs are in its own space and their middle sits 32 units off (EntCentre put
+  the xylophone beside the hole on a 45 degree wall). Walking in: the player is a 32 unit AABB
+  that does not turn, the hole 64 wide, so the room either side of the middle line is
+  32 - 16(|nx|+|ny|): 16 on a square wall, 9.4 at 45 degrees. Player portals: prop_portal with
   m_hFiredByPlayer = the player; the entity is made on the first shot, so rescan every tick.
   Checked on sp_a1_intro4: plain walls report no portal, portalable walls the placement.
 - Wall bump (bump.cpp): player m_nButtons (IN_FORWARD 8, IN_BACK 16, IN_MOVELEFT 512,
