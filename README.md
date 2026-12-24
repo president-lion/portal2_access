@@ -94,7 +94,9 @@ a turn at 0 %, 1.5 seconds at 100 %) are in Ctrl+M.
 In the first portal gun chambers (sp_a1_intro3 to sp_a1_intro6), which act as a tutorial, the pad
 also shows where a portal goes: a spot the map marks for one, or, when a fixed orange portal is out of
 reach and your gun fires only blue, the nearest wall at walking height you can get to; once your blue
-is there, the pad points at it to walk in. Later chambers give no portal spots.
+is there, the pad points at it to walk in. The spot stays put as you move and turn. While your gun
+points right at it, the surface scanner's electrical buzz plays at the pad's note: fire then. Later
+chambers give no portal spots.
 
 Each portal gun shot is reported: "Blue portal: wall, 5 metres ahead" (floor, ceiling or wall, with
 the height when it is well above or below you), or a dull thud and "No portal there" when the surface

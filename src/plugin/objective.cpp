@@ -22,6 +22,8 @@ namespace {
 SynthCue *g_pad = nullptr;
 SynthCue *g_bell = nullptr; // struck with the resolved chord
 SynthCue *g_locate = nullptr; // N: an acoustic guitar note at the pad's note and place
+SynthCue *g_lock = nullptr;   // tutorial: an electrical buzz while the gun points at the portal spot
+bool g_lockOn = false;
 
 // Places to go: a chord that builds up as you get nearer, lowest first, with the note each layer
 // comes in at (0 far, 1 there). A note leaves a little below where it came in, so standing on a
@@ -159,10 +161,17 @@ void AimOff()
     SynthBend(g_pad, 0);
 }
 
+void LockOff()
+{
+    if (g_lockOn && g_lock) SynthNoteOff(g_lock, kAimKey);
+    g_lockOn = false;
+}
+
 void AllOff()
 {
     ChordOff();
     AimOff();
+    LockOff();
     if (g_resolveUntil) ResolvedOff();
 }
 
@@ -490,7 +499,7 @@ struct Tutorial {
     std::vector<std::pair<int, void *>> helpers, portals;
     double lastSweep = -10;
     bool haveSpot = false;
-    Vec3 spot = {0, 0, 0};
+    Vec3 spot = {0, 0, 0}, spotNormal = {0, 0, 0};
 } g_tut;
 
 bool IsTutorialMap()
@@ -576,7 +585,7 @@ Vec3 PortalNormal(void *p)
 
 // The nearest wall you could walk into a portal on: a sweep around and a little below eye level for
 // portalable wall hits at walking height that you can reach.
-bool SweepWalkSpot(const Vec3 &eye, const Vec3 &feet, Vec3 &out)
+bool SweepWalkSpot(const Vec3 &eye, const Vec3 &feet, Vec3 &out, Vec3 &outNormal)
 {
     bool found = false;
     float best = 1e30f;
@@ -596,6 +605,7 @@ bool SweepWalkSpot(const Vec3 &eye, const Vec3 &feet, Vec3 &out)
             if (d < best) {
                 best = d;
                 out = c;
+                outNormal = h.normal;
                 found = true;
             }
         }
@@ -669,9 +679,12 @@ bool TutorialActive(Objective &o)
         return true;
     }
     double t = Now();
+    // The spot stays put while you can still walk into a portal there, so it does not jump about as
+    // you move and turn; a new one is looked for only when it is no good from where you are.
     if (t - g_tut.lastSweep > 0.5) {
         g_tut.lastSweep = t;
-        g_tut.haveSpot = SweepWalkSpot(eye, feet, g_tut.spot);
+        if (!g_tut.haveSpot || !WalkIn(feet, g_tut.spot, g_tut.spotNormal, 1200, 30, 90))
+            g_tut.haveSpot = SweepWalkSpot(eye, feet, g_tut.spot, g_tut.spotNormal);
     }
     if (!g_tut.haveSpot) return false;
     o.cond = &g_tut;
@@ -727,6 +740,7 @@ void ObjectiveInit()
     g_pad = SynthLoad("objective");
     g_bell = SynthLoad("bell");
     g_locate = SynthLoad("locate");
+    g_lock = SynthLoad("sonar_buzz");
 }
 
 void ObjectiveLevelStart()
@@ -793,7 +807,10 @@ void ObjectiveTick()
     g_whereAt = at;
     if (o.aim != g_aimGoal) {
         if (o.aim) ChordOff();
-        else AimOff();
+        else {
+            AimOff();
+            LockOff();
+        }
         g_aimGoal = o.aim;
     }
     if (o.cond != g_current) {
@@ -836,6 +853,26 @@ void ObjectiveTick()
             SynthNoteOn(g_pad, kAimKey, 0.7f);
             g_aimOn = true;
         }
+        // On target: where the gun points lands within a hand of the spot, on a surface that takes a
+        // portal. The scanner's portalable buzz plays at the pad's note, from straight ahead.
+        TraceHit h;
+        Vec3 end = {eye.x + vx * 3000, eye.y + vy * 3000, eye.z + vz * 3000};
+        bool on = TraceLine(eye, end, kMaskShotPortal, nullptr, h) && h.fraction < 1 && h.entity == EntAt(0) &&
+                  !(h.surfaceFlags & 0x24) && !(h.contents & 0x2);
+        if (on) {
+            float ex = h.end.x - at.x, ey = h.end.y - at.y, ez = h.end.z - at.z;
+            on = ex * ex + ey * ey + ez * ez < 24 * 24;
+        }
+        if (on && g_lock) {
+            SynthBend(g_lock, bend < -1 ? -1 : bend > 1 ? 1 : bend);
+            SynthLevel(g_lock, settings.objectiveVolume / 100.0f, 0);
+            if (!g_lockOn) {
+                SynthNoteOn(g_lock, kAimKey, 0.8f);
+                g_lockOn = true;
+                LogTo("scan.log", "objective: on target");
+            }
+        } else
+            LockOff();
     } else {
         for (int i = 0; i < kLayers; i++) {
             if (!g_on[i] && closeness >= kIn[i]) {

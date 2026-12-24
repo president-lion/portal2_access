@@ -49,8 +49,32 @@ static FILE *OpenLog(const char *name)
     return f;
 }
 
+// A test run would rotate away the logs of the player's last game. Before it starts its own, the
+// player's logs (p2a.log without the test flag) are moved to logs\play\, replacing the ones there.
+static void KeepPlayerLogs()
+{
+    if (!HasLaunchFlag("-p2a_test")) return;
+    std::string dir = ModDir() + "logs\\";
+    FILE *f = nullptr;
+    if (fopen_s(&f, (dir + "p2a.log").c_str(), "rb") || !f) return;
+    char head[1024] = {0};
+    fread(head, 1, sizeof head - 1, f);
+    fclose(f);
+    if (strstr(head, "p2a_test") || !strstr(head, "command line")) return;
+    std::string keep = dir + "play\\";
+    CreateDirectoryA(keep.c_str(), nullptr);
+    WIN32_FIND_DATAA fd;
+    HANDLE h = FindFirstFileA((dir + "*.log").c_str(), &fd);
+    if (h == INVALID_HANDLE_VALUE) return;
+    do {
+        MoveFileExA((dir + fd.cFileName).c_str(), (keep + fd.cFileName).c_str(), MOVEFILE_REPLACE_EXISTING);
+    } while (FindNextFileA(h, &fd));
+    FindClose(h);
+}
+
 void LogInit()
 {
+    KeepPlayerLogs();
     QueryPerformanceFrequency(&g_freq);
     QueryPerformanceCounter(&g_start);
     SYSTEMTIME st;
