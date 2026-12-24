@@ -66,6 +66,18 @@ constexpr const char *SetSpeakerNames = "Speaker names";
 constexpr const char *SetSoundCaptions = "Sound captions";
 constexpr const char *SetChapterTitles = "Chapter titles and screen messages";
 constexpr const char *SetChamberSigns = "Chamber signs";
+constexpr const char *SetTurnTone = "Turn tone";
+constexpr const char *SetTurnToneVolume = "Turn tone volume";
+
+// Facing and looking.
+constexpr const char *LookLevel = "level";
+constexpr const char *LookStraightUp = "straight up";
+constexpr const char *LookStraightDown = "straight down";
+constexpr const char *LookUpFmt = "up %d degrees";
+constexpr const char *LookDownFmt = "down %d degrees";
+constexpr const char *FacingFmt = "%s, %d degrees, looking %s"; // compass point, bearing, pitch
+constexpr const char *Compass[8] = {"north", "north east", "east", "south east",
+                                    "south", "south west", "west", "north west"};
 
 // Keyboard keys for footer buttons other than Enter (Btn0) and Escape (Btn1), per window.
 struct FooterKey {

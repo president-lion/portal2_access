@@ -10,6 +10,8 @@
 #include "input.h"
 #include "modmenu.h"
 #include "settings.h"
+#include "audio.h"
+#include "nav.h"
 #include <stdio.h>
 #include <string.h>
 #include <string>
@@ -174,6 +176,16 @@ void PollInbox()
             MenuEscape();
         else if (line == "modmenu")
             ModMenuToggle();
+        else if (line.rfind("angles ", 0) == 0) {
+            float p = 0, y = 0;
+            sscanf_s(line.c_str() + 7, "%f %f", &p, &y);
+            NavSetAngles(p, y);
+        } else if (line == "facing")
+            NavSayFacing();
+        else if (line == "pitchup")
+            NavPitchStep(-1);
+        else if (line == "pitchdown")
+            NavPitchStep(1);
         else if (line == "history")
             CaptionsHistory(-1);
         else if (line == "history+")
@@ -197,6 +209,7 @@ void Tick()
         if (g_testMode) PollInbox();
         if (!ModMenuIsOpen() && !g_noMenu) MenuTick();
         CaptionsTick();
+        NavTick();
     } __except (EXCEPTION_EXECUTE_HANDLER) {
         static int crashes = 0;
         if (crashes++ < 5) Log("tick: exception 0x%08lx caught", GetExceptionCode());
@@ -219,6 +232,8 @@ public:
         }
         SpeechInit();
         SettingsLoad();
+        AudioInit();
+        NavInit();
         MenuInit();
         InstallHook();
         if (!HasLaunchFlag("-p2a_nopaintcap")) PaintCapInstall();
@@ -231,6 +246,7 @@ public:
         InputRemove();
         RemoveHook();
         CaptionsShutdown();
+        AudioShutdown();
         PaintCapRemove();
         SpeechShutdown();
         Log("unloaded");
@@ -259,12 +275,17 @@ public:
         Tick();
         g_inTick = false;
     }
-    void LevelShutdown() override { Log("level shutdown"); }
+    void LevelShutdown() override
+    {
+        Log("level shutdown");
+        NavLevelEnd();
+    }
     void ClientFullyConnect(void *) override {}
     void ClientActive(void *) override
     {
         Log("client active");
         CaptionsPlayerActive();
+        NavLevelStart();
     }
     void ClientDisconnect(void *) override {}
     void ClientPutInServer(void *, char const *) override {}

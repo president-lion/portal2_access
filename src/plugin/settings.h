@@ -9,6 +9,8 @@ struct Settings {
     bool soundCaptions = true; // [Buzzer] and the like
     bool chapterTitles = true; // chapter titles and other on-screen game messages
     bool chamberSigns = true;  // chamber number and sign icons on arrival
+    bool turnTone = true;      // blips while turning: pan and pitch show facing
+    int turnToneVolume = 40;   // percent
 };
 extern Settings settings;
 

@@ -23,6 +23,10 @@ In game it speaks:
 - Chapter titles and other on-screen game messages ("CHAPTER 2", "THE COLD BOOT", "Saved.").
 - The chamber sign when you arrive: number and icons ("Chamber 1 of 22. Sign shows laser receiver").
 
+While you turn, a short blip plays every 250 ms. North is the reference: the blip pans to where north
+is (facing east it is on the left) and is a fifth higher facing north, a fifth lower facing south. The
+mod calls +Y north, as Hammer's top view does. `sounds\turn.wav` replaces the blip.
+
 Each of these can be switched off in the Ctrl+M settings, which are kept in
 `portal2\addons\portal2_access\settings.ini`. Everything captioned is also written to `logs\captions.log`.
 While subtitles or sound captions are on, the mod turns the game's closed captions on, so they show on
@@ -32,6 +36,8 @@ screen too.
 
 | Key | What it does |
 | --- | --- |
+| F1 | Say facing (compass and degrees) and how far up or down you look |
+| Shift+Up / Shift+Down | Look up / down in 45 degree steps (level, 45, straight) |
 | F2 | Caption history: back one line per press |
 | Shift+F2 | Caption history: forward one line |
 | F3 | Repeat the last thing spoken |

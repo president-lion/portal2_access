@@ -3,6 +3,7 @@
 #include "log.h"
 #include "menu.h"
 #include "modmenu.h"
+#include "nav.h"
 #include "speech.h"
 #include <windows.h>
 
@@ -46,7 +47,14 @@ bool OnKeyDown(int vk, bool repeat)
         return true;
     }
     if (ctrl) return false;
+    if (shift && (vk == VK_UP || vk == VK_DOWN)) {
+        NavPitchStep(vk == VK_UP ? -1 : 1);
+        return true;
+    }
     switch (vk) {
+    case VK_F1:
+        if (!repeat) NavSayFacing();
+        return true;
     case VK_F2:
         if (!repeat) CaptionsHistory(shift ? 1 : -1);
         return true;

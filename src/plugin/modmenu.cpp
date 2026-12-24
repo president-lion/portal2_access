@@ -1,4 +1,5 @@
 #include "modmenu.h"
+#include "audio.h"
 #include "captions.h"
 #include "log.h"
 #include "settings.h"
@@ -14,29 +15,57 @@ namespace {
 
 struct Item {
     const char *label;
-    bool Settings::*field;
+    bool Settings::*field;      // an on/off item, or
+    int Settings::*value;       // a 0..100 percent item (Left/Right by 10)
 };
 const Item kItems[] = {
-    {str::SetSubtitles, &Settings::subtitles},
-    {str::SetSpeakerNames, &Settings::speakerNames},
-    {str::SetSoundCaptions, &Settings::soundCaptions},
-    {str::SetChapterTitles, &Settings::chapterTitles},
-    {str::SetChamberSigns, &Settings::chamberSigns},
+    {str::SetSubtitles, &Settings::subtitles, nullptr},
+    {str::SetSpeakerNames, &Settings::speakerNames, nullptr},
+    {str::SetSoundCaptions, &Settings::soundCaptions, nullptr},
+    {str::SetChapterTitles, &Settings::chapterTitles, nullptr},
+    {str::SetChamberSigns, &Settings::chamberSigns, nullptr},
+    {str::SetTurnTone, &Settings::turnTone, nullptr},
+    {str::SetTurnToneVolume, nullptr, &Settings::turnToneVolume},
 };
 const int kCount = sizeof kItems / sizeof kItems[0];
 
 bool g_open = false;
 int g_index = 0;
 
+std::string ValueText(int i)
+{
+    if (kItems[i].field) return settings.*kItems[i].field ? str::On : str::Off;
+    char buf[32];
+    _snprintf_s(buf, _TRUNCATE, str::PercentFmt, settings.*kItems[i].value);
+    return buf;
+}
+
 std::string Describe(int i)
 {
     char pos[32];
     _snprintf_s(pos, _TRUNCATE, str::PositionFmt, i + 1, kCount);
-    return std::string(kItems[i].label) + ", " + (settings.*kItems[i].field ? str::On : str::Off) + ", " + pos;
+    return std::string(kItems[i].label) + ", " + ValueText(i) + ", " + pos;
+}
+
+void Adjust(int dir)
+{
+    int &v = settings.*kItems[g_index].value;
+    int nv = v + dir * 10;
+    nv = nv < 0 ? 0 : nv > 100 ? 100 : nv;
+    if (nv == v) {
+        Speak(ValueText(g_index));
+        return;
+    }
+    v = nv;
+    SettingsSave();
+    Speak(ValueText(g_index));
+    static Sound *preview = SoundLoad("turn", SoundSynthBlip);
+    Play(preview, v / 100.0f, 0, 1);
 }
 
 void Toggle()
 {
+    if (!kItems[g_index].field) return;
     bool &v = settings.*kItems[g_index].field;
     v = !v;
     SettingsSave();
@@ -80,9 +109,14 @@ void ModMenuKey(int vk, bool shift, bool repeat)
         break;
     case VK_RETURN:
     case VK_SPACE:
+        if (!repeat) Toggle();
+        break;
     case VK_LEFT:
     case VK_RIGHT:
-        if (!repeat) Toggle();
+        if (kItems[g_index].value)
+            Adjust(vk == VK_LEFT ? -1 : 1);
+        else if (!repeat)
+            Toggle();
         break;
     case VK_ESCAPE:
         if (!repeat) ModMenuToggle();

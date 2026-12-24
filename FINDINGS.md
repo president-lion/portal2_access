@@ -113,6 +113,16 @@ IMemAlloc: 5 Free(void*) (verified: `ret 4`; index 4 is the debug Free with `ret
   with 0/1). The mod reads that file and speaks it 1.5 s after ClientActive (new map, level change or
   loaded save). The sign in the map itself turns on later (trigger), so this can come a little early.
 
+## View angles and sound
+
+- IVEngineClient 18 GetViewAngles(QAngle&), 19 SetViewAngles(QAngle&) (SAR); pitch is negative looking
+  up, clamped at 89. Yaw 90 is +Y, called north.
+- sp_a1_intro1's "look up at the ceiling" is an ai_script_conditions (`stare_at_ceiling_aisc`): enabled
+  when the "[BUZZER]" scene ends, satisfied when `look_at_ceiling_target` (about 1,580 units above, nearly
+  straight up) is inside a 110 degree true cone of the view for 0.25 s.
+- Mod sounds go through a small waveOut mixer (44.1 kHz stereo, 4 x 512 frames), never opened in silent
+  test runs; each blip is logged to nav.log instead.
+
 ## Input
 
 - The game window (class Valve001, Unicode) is subclassed. WM_KEYDOWN for mod keys is eaten so the game
