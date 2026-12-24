@@ -19,7 +19,7 @@ PORTAL 2 ACCESS - START HERE
    direction. It gets brighter and fuller as you get nearer, and resolves into a major chord
    with a bell when you have done it.
    Things you can use (buttons, cores to pick up) play a plucked bell beat; press Use on one and
-   the bell rings. Open chamber doors play a soft "da da"; walking through rings the bell.
+   the bell rings. Quick high notes over the beat mean you can use it from where you stand. Open chamber doors play a soft "da da"; walking through rings the bell.
    The sounds are CalmSynth patches in portal2\addons\portal2_access\sounds (turn, look and
    objective .calmsynth), played live. To replace the blip with a recording, put a turn.wav there.
    Turn tone, look tone, objective, things to use, open doors and their volumes are in the Ctrl+M settings.

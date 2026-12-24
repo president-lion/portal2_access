@@ -44,8 +44,10 @@ Smaller objectives have their own sounds, from their direction and louder nearer
 of each kind plays, and both drop back while dialogue is on screen:
 - Things to use (pedestal and wall buttons, cores you can pick up): a plucked bell beat at 120 BPM,
   F4 F5 F4 F5. Pressing Use on it stops the beat and rings the completion bell. A pedestal button
-  comes back once it pops up again.
-- Open test chamber doors: a soft "da da" pluck. Walking through rings the completion bell.
+  comes back once it pops up again. While one is in reach from where you stand and you face it,
+  an F6 bell plays eighth notes over the beat.
+- Open test chamber doors: a soft "da da" pluck. Walking through rings the completion bell. The
+  relaxation vault door plays it from Wheatley's first "Hello?" until it opens.
 
 The chamber sign is read when the map switches it on, as you come to it, not when the level loads.
 

@@ -28,7 +28,8 @@ struct SynthStep {
     float velocity;
     double gate;
 };
-void SynthLoop(SynthCue *c, const SynthStep *steps, int count, double length, bool once);
+void SynthLoop(SynthCue *c, const SynthStep *steps, int count, double length, bool once,
+               SynthCue *syncWith = nullptr); // in time with another cue's loop, when it runs
 void SynthLoopStop(SynthCue *c);
 bool SynthLoopRunning(SynthCue *c);
 

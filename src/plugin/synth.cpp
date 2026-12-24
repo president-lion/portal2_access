@@ -154,7 +154,7 @@ void SynthLevel(SynthCue *c, float volume, float pan)
     c->pan = pan < -1 ? -1 : pan > 1 ? 1 : pan;
 }
 
-void SynthLoop(SynthCue *c, const SynthStep *steps, int count, double length, bool once)
+void SynthLoop(SynthCue *c, const SynthStep *steps, int count, double length, bool once, SynthCue *syncWith)
 {
     if (!c || !c->h || count <= 0) return;
     EnterCriticalSection(&g_lock);
@@ -164,8 +164,13 @@ void SynthLoop(SynthCue *c, const SynthStep *steps, int count, double length, bo
     std::sort(c->steps.begin(), c->steps.end(), [](const SynthStep &a, const SynthStep &b) { return a.at < b.at; });
     c->lengthSamples = (long long)(length * kRate);
     if (c->lengthSamples < 1) c->lengthSamples = 1;
-    c->loopStart = g_now + 64; // a moment from now: the next block
+    c->loopStart = -1; // starts with the mixer's next block
     c->cycle = 0;
+    if (syncWith && syncWith->looping) {
+        // The same grid as the other loop; steps already past this cycle are skipped in RunLoop.
+        c->loopStart = syncWith->loopStart;
+        c->cycle = c->loopStart >= 0 && g_now > c->loopStart ? (g_now - c->loopStart) / c->lengthSamples : 0;
+    }
     c->nextStep = 0;
     c->once = once;
     c->looping = true;
@@ -196,12 +201,21 @@ static void RunLoop(SynthCue *c, int frames)
         } else
             i++;
     }
+    if (c->looping && c->loopStart < 0) c->loopStart = g_now;
     while (c->looping && !c->steps.empty()) {
         const SynthStep &st = c->steps[c->nextStep];
         long long t = c->loopStart + c->cycle * c->lengthSamples + (long long)(st.at * kRate);
         if (t >= end) break;
         long long at = t - g_now;
-        cs_note_at(c->h, (unsigned char)st.key, st.velocity, (unsigned)(at < 0 ? 0 : at));
+        if (at < 0) { // already past: a loop joined in time with another
+            if (++c->nextStep >= c->steps.size()) {
+                c->nextStep = 0;
+                c->cycle++;
+                if (c->once) c->looping = false;
+            }
+            continue;
+        }
+        cs_note_at(c->h, (unsigned char)st.key, st.velocity, (unsigned)at);
         long long off = t + (long long)(st.gate * kRate);
         if (off < end) {
             cs_note_at(c->h, (unsigned char)st.key, 0, (unsigned)(off - g_now < 0 ? 0 : off - g_now));

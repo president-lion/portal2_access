@@ -8,6 +8,7 @@ namespace p2a {
 // - open test chamber doors: a soft "da da" pluck; walking through rings the completion bell.
 // Only the nearest of each plays. Both step back while dialogue is on screen.
 void MarkersInit();
+void MarkersSetMap(const char *map); // at LevelInit
 void MarkersLevelStart();
 void MarkersLevelEnd();
 void MarkersTick();

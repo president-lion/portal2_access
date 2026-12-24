@@ -178,6 +178,12 @@ IMemAlloc: 5 Free(void*) (verified: `ret 4`; index 4 is the debug Free with `ret
   and 120 up or down of its middle; it stays done for the level.
 - Rhythms run on the mixer thread to the sample (SynthLoop, cs_note_at): beat F4 F5 F4 F5 every
   0.5 s; door C5 at 0 and 0.16 s every second. Dialogue (a non-sfx caption, for its duration) halves them.
+- In reach (within 120 units and 60 degrees, as for Use): a second beat instance plays F6 eighths,
+  synced to the beat's loop grid (SynthLoop syncWith; past steps are skipped).
+- Scripted doors (kScripted): sp_a1_intro1 container_entry_door (func_door, m_toggle_state 1 = closed)
+  is armed when the scene whose m_iszSceneFile contains openinghello01 has m_bIsPlayingBack, from
+  sp_a1_intro1_open_door_sequence (glados_scenetable_include_manual.nut, scene -600). One-shot
+  ambient_generic never sets m_fActive, so the knock sounds cannot be watched.
 - The chamber sign is the vgui_screen named ...info_panel (panel sp_progress_sign). All 44 start
   SetInactive at map spawn and a trigger activates them: m_fScreenFlags & 1 (VGUI_SCREEN_ACTIVE).
   The sign is read when it turns on.

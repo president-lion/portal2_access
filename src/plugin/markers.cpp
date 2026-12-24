@@ -17,7 +17,7 @@ namespace p2a {
 
 namespace {
 
-enum Kind { PropButton, FuncButton, Core, Door };
+enum Kind { PropButton, FuncButton, Core, Door, ScriptDoor };
 
 struct Marker {
     int slot;
@@ -25,13 +25,34 @@ struct Marker {
     Kind kind;
 };
 
+// Doors the story asks you through that are not chamber doors: marked from when a scene starts (a
+// vcd's file name, checked while it plays) until the door opens.
+struct ScriptedDoor {
+    const char *map;
+    const char *door;  // func_door targetname
+    const char *scene; // part of the scene file name
+};
+const ScriptedDoor kScripted[] = {
+    {"sp_a1_intro1", "container_entry_door", "openinghello01"}, // Wheatley: "Hello?" at the vault door
+};
+
 struct State {
     double quietUntil = 0; // used: silent until then
     bool done = false;     // a door walked through stays done for the level
     bool wasPickable = false;
+    bool armed = false; // a scripted door whose scene has started
 };
 
 SynthCue *g_beat = nullptr, *g_door = nullptr;
+SynthCue *g_reach = nullptr; // F6 eighths over the beat while something can be used from where you stand
+bool g_reachOn = false;
+char g_map[64] = "";
+struct SceneWatch {
+    int slot;
+    void *e;
+    void *door;
+};
+std::vector<SceneWatch> g_scenes;
 std::vector<Marker> g_markers;
 std::unordered_map<void *, State> g_state;
 double g_lastScan = 0, g_lastTick = 0, g_lastBind = -10;
@@ -46,12 +67,39 @@ const float kDuck = 0.45f;         // level while dialogue is on screen
 
 const SynthStep kBeatSteps[] = {{0.0, 65, 0.8f, 0.1}, {0.5, 77, 0.8f, 0.1}, {1.0, 65, 0.8f, 0.1}, {1.5, 77, 0.8f, 0.1}};
 const SynthStep kDoorSteps[] = {{0.0, 72, 0.75f, 0.06}, {0.16, 72, 0.6f, 0.06}};
+const SynthStep kReachSteps[] = {{0.0, 89, 0.5f, 0.05},  {0.25, 89, 0.4f, 0.05}, {0.5, 89, 0.5f, 0.05},
+                                  {0.75, 89, 0.4f, 0.05}, {1.0, 89, 0.5f, 0.05},  {1.25, 89, 0.4f, 0.05},
+                                  {1.5, 89, 0.5f, 0.05},  {1.75, 89, 0.4f, 0.05}};
 const double kBeatLength = 2.0; // 120 BPM, a note a beat
 const double kDoorLength = 1.0;
+
+bool Contains(const char *hay, const char *needle)
+{
+    size_t n = strlen(needle);
+    for (; *hay; hay++)
+        if (_strnicmp(hay, needle, n) == 0) return true;
+    return false;
+}
 
 void Scan()
 {
     g_markers.clear();
+    g_scenes.clear();
+    for (auto &sd : kScripted) {
+        if (_stricmp(g_map, sd.map) != 0) continue;
+        void *door = EntFindByName(sd.door);
+        if (!door) continue;
+        for (int i = 0; i < EntsCount(); i++) {
+            if (EntAt(i) == door) g_markers.push_back({i, door, ScriptDoor});
+        }
+        for (int i = 0; i < EntsCount(); i++) {
+            void *e = EntAt(i);
+            if (!e) continue;
+            const char *file = nullptr;
+            if (!EntRead(e, "m_iszSceneFile", file) || !file) continue;
+            if (Contains(file, sd.scene)) g_scenes.push_back({i, e, door});
+        }
+    }
     for (int i = 0; i < EntsCount(); i++) {
         void *e = EntAt(i);
         if (!e) continue;
@@ -108,6 +156,11 @@ bool Active(const Marker &m, State &st, double t)
         EntRead(m.e, "m_bIsOpen", open);
         return open;
     }
+    case ScriptDoor: {
+        int toggle = 1;
+        EntRead(m.e, "m_toggle_state", toggle);
+        return st.armed && toggle == 1; // TS_AT_BOTTOM: closed
+    }
     }
     return false;
 }
@@ -132,10 +185,17 @@ Where Locate(const Vec3 &eye, float pitch, float yaw, const Vec3 &at)
     return w;
 }
 
+void StopReach()
+{
+    if (g_reachOn) SynthLoopStop(g_reach);
+    g_reachOn = false;
+}
+
 void StopBeat()
 {
     if (g_beatOn) SynthLoopStop(g_beat);
     g_beatOn = nullptr;
+    StopReach();
 }
 
 void StopDoor()
@@ -165,7 +225,10 @@ void MarkersInit()
 {
     g_beat = SynthLoad("beat");
     g_door = SynthLoad("door");
+    g_reach = SynthLoad("beat");
 }
+
+void MarkersSetMap(const char *map) { strncpy_s(g_map, map ? map : "", _TRUNCATE); }
 
 void MarkersLevelStart()
 {
@@ -239,10 +302,33 @@ void MarkersTick()
     float pitch, yaw;
     if (!EntPlayerEye(eye) || !NavGetAngles(pitch, yaw)) return;
     const Marker *beat = nullptr, *door = nullptr;
+    bool inReach = false;
     Where bw = {}, dw = {};
     for (auto &m : g_markers) {
         State &st = g_state[m.e];
         if (EntAt(m.slot) != m.e) continue;
+        if (m.kind == ScriptDoor) {
+            if (!st.armed) {
+                for (auto &sc : g_scenes) {
+                    bool playing = false;
+                    if (sc.door == m.e && EntAt(sc.slot) == sc.e && EntRead(sc.e, "m_bIsPlayingBack", playing) && playing) {
+                        st.armed = true;
+                        LogTo("scan.log", "marker scripted door armed");
+                    }
+                }
+            } else if (!st.done) {
+                int toggle = 1;
+                EntRead(m.e, "m_toggle_state", toggle);
+                if (toggle != 1 && Centre(m.e, at)) {
+                    Where w = Locate(eye, pitch, yaw, at);
+                    st.done = true;
+                    Log1("scripted door opened", m, w);
+                    if (g_doorOn == m.e) StopDoor();
+                    if (settings.doorSound) ObjectiveBell(w.pan, settings.doorVolume / 100.0f);
+                    continue;
+                }
+            }
+        }
         if (m.kind == Core) {
             // Picked up: that was the interaction.
             bool pickable = Pickable(m.e);
@@ -258,7 +344,12 @@ void MarkersTick()
         }
         if (!Active(m, st, t) || !Centre(m.e, at)) continue;
         Where w = Locate(eye, pitch, yaw, at);
-        if (m.kind == Door) {
+        if (m.kind == ScriptDoor) {
+            if (w.dist < kDoorRange * 2 && (!door || w.dist < dw.dist)) {
+                door = &m;
+                dw = w;
+            }
+        } else if (m.kind == Door) {
             // Walked through: within a step of its middle, at about its height.
             if (w.flat < 56 && fabsf(w.dz) < 120) {
                 st.done = true;
@@ -271,9 +362,12 @@ void MarkersTick()
                 door = &m;
                 dw = w;
             }
-        } else if (w.dist < kInteractRange && (!beat || w.dist < bw.dist)) {
-            beat = &m;
-            bw = w;
+        } else {
+            if (w.dist <= kUseRange && w.off <= 60) inReach = true;
+            if (w.dist < kInteractRange && (!beat || w.dist < bw.dist)) {
+                beat = &m;
+                bw = w;
+            }
         }
     }
     if (beat && settings.interactSound) {
@@ -282,6 +376,15 @@ void MarkersTick()
         if (g_beatOn != beat->e) Log1("beat", *beat, bw);
         g_beatOn = beat->e;
         g_beatPan = bw.pan;
+        if (inReach) {
+            SynthLevel(g_reach, Level(settings.interactVolume, bw.dist, kInteractRange) * 0.8f, bw.pan);
+            if (!g_reachOn) {
+                SynthLoop(g_reach, kReachSteps, 8, kBeatLength, false, g_beat);
+                LogTo("scan.log", "marker in reach");
+            }
+            g_reachOn = true;
+        } else
+            StopReach();
     } else
         StopBeat();
     if (door && settings.doorSound) {
