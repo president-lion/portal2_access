@@ -11,6 +11,8 @@ struct Settings {
     bool chamberSigns = true;  // chamber number and sign icons on arrival
     bool turnTone = true;      // blips while turning: pan and pitch show facing
     int turnToneVolume = 40;   // percent
+    bool lookTone = true;      // a tone while looking up or down, higher the further up
+    int lookToneVolume = 40;   // percent
 };
 extern Settings settings;
 

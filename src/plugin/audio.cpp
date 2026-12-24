@@ -1,5 +1,6 @@
 #include "audio.h"
 #include "log.h"
+#include "synth.h"
 #include <windows.h>
 #include <mmsystem.h>
 #include <math.h>
@@ -37,6 +38,7 @@ short g_pcm[kBuffers][kFrames * 2];
 HANDLE g_event = nullptr;
 HANDLE g_thread = nullptr;
 volatile bool g_run = false;
+bool g_silent = false;
 
 void Mix(short *out)
 {
@@ -61,12 +63,35 @@ void Mix(short *out)
         }
     }
     LeaveCriticalSection(&g_lock);
+    SynthMixAll(acc, kFrames);
+    if (g_silent) {
+        // Silent test run: nothing is played; the level is logged so a test can tell sound was made.
+        float peak = 0;
+        for (int i = 0; i < kFrames * 2; i++) peak = fabsf(acc[i]) > peak ? fabsf(acc[i]) : peak;
+        static double lastLog = 0;
+        if (peak > 0.001f && Now() - lastLog > 0.1) {
+            lastLog = Now();
+            char buf[64];
+            _snprintf_s(buf, _TRUNCATE, "mix peak %.3f", peak);
+            LogTo("nav.log", buf);
+        }
+    }
     for (int i = 0; i < kFrames * 2; i++) {
         float x = acc[i];
         if (x > 1) x = 1;
         if (x < -1) x = -1;
         out[i] = (short)(x * 32000);
     }
+}
+
+DWORD WINAPI SilentThread(void *)
+{
+    static short scratch[kFrames * 2];
+    while (g_run) {
+        Mix(scratch);
+        Sleep(11);
+    }
+    return 0;
 }
 
 DWORD WINAPI AudioThread(void *)
@@ -156,7 +181,10 @@ void AudioInit()
         g_lockInit = true;
     }
     if (HasLaunchFlag("-p2a_nospeech") || HasLaunchFlag("-p2a_nosound")) {
-        Log("audio: silent run, device not opened");
+        Log("audio: silent run, device not opened; mixing to nowhere");
+        g_silent = true;
+        g_run = true;
+        g_thread = CreateThread(nullptr, 0, SilentThread, nullptr, 0, nullptr);
         return;
     }
     WAVEFORMATEX wf = {};
@@ -188,6 +216,15 @@ void AudioInit()
 
 void AudioShutdown()
 {
+    if (g_silent) {
+        g_run = false;
+        if (g_thread) {
+            WaitForSingleObject(g_thread, 1000);
+            CloseHandle(g_thread);
+            g_thread = nullptr;
+        }
+        return;
+    }
     if (!g_out) return;
     g_run = false;
     SetEvent(g_event);

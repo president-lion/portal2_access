@@ -23,6 +23,9 @@ if not exist "%GAME%\portal2\addons\portal2_access" mkdir "%GAME%\portal2\addons
 copy /Y "%SRC%\portal2_access.vdf" "%GAME%\portal2\addons\" >nul || exit /b 1
 copy /Y "%SRC%\portal2_access\portal2_access.dll" "%GAME%\portal2\addons\portal2_access\" >nul || exit /b 1
 copy /Y "%SRC%\portal2_access\prism.dll" "%GAME%\portal2\addons\portal2_access\" >nul || exit /b 1
+if exist "%SRC%\portal2_access\cuesynth.dll" copy /Y "%SRC%\portal2_access\cuesynth.dll" "%GAME%\portal2\addons\portal2_access\" >nul
+if not exist "%GAME%\portal2\addons\portal2_access\sounds" mkdir "%GAME%\portal2\addons\portal2_access\sounds"
+copy /Y "%SRC%\portal2_access\sounds\*.calmsynth" "%GAME%\portal2\addons\portal2_access\sounds\" >nul
 echo Installed into "%GAME%\portal2\addons".
 echo Start the game normally. You will hear "Portal 2 Access loaded".
 echo Keys: F3 repeats the last line. F4 reads the whole screen.

@@ -20,6 +20,7 @@ struct IntEntry {
 };
 const IntEntry kInts[] = {
     {"turn_tone_volume", &Settings::turnToneVolume, 0, 100},
+    {"look_tone_volume", &Settings::lookToneVolume, 0, 100},
 };
 const Entry kEntries[] = {
     {"subtitles", &Settings::subtitles},
@@ -28,6 +29,7 @@ const Entry kEntries[] = {
     {"chapter_titles", &Settings::chapterTitles},
     {"chamber_signs", &Settings::chamberSigns},
     {"turn_tone", &Settings::turnTone},
+    {"look_tone", &Settings::lookTone},
 };
 std::string Path() { return ModDir() + "settings.ini"; }
 } // namespace

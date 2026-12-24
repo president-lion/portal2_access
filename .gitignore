@@ -5,3 +5,7 @@ dist/
 *.obj
 *.pdb
 src/third_party/prism/prism.dll
+
+# CalmSynth checkout or link for the cue synth build (a junction here: never delete through it)
+src/cuesynth/calmsynth
+src/cuesynth/Cargo.lock

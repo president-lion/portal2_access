@@ -9,3 +9,10 @@ SourceAutoRecord (SAR)
   https://github.com/p2sr/SourceAutoRecord
   MIT License, Copyright (c) 2021 The SAR authors.
   Several Portal 2 vtable indices in src/plugin/sdk.h and paintcap.cpp come from SAR's offset tables.
+
+CalmSynth engine (the live sound cues, cuesynth.dll)
+  By Rory Michie. GNU General Public License 3.0 only.
+  cuesynth.dll is built from src/cuesynth in this repository, linked with CalmSynth's engine and
+  patchfile crates, with the 32-bit fix in src/cuesynth/x86.patch. Because it includes GPL code,
+  cuesynth.dll as a whole is under GPL-3.0; the rest of the mod stays MIT. Its sound patches
+  (sounds/*.calmsynth) are part of this mod.

@@ -1,0 +1,3 @@
+[build]
+target = "i686-pc-windows-msvc"
+target-dir = "E:/modgames/portal2/mod/build/cuesynth-target"

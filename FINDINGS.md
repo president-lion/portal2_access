@@ -123,6 +123,23 @@ IMemAlloc: 5 Free(void*) (verified: `ret 4`; index 4 is the debug Free with `ret
 - Mod sounds go through a small waveOut mixer (44.1 kHz stereo, 4 x 512 frames), never opened in silent
   test runs; each blip is logged to nav.log instead.
 
+## Live synth cues (cuesynth.dll)
+- `src/cuesynth` is a Rust cdylib over CalmSynth's engine and patchfile crates (GPL-3.0-only), x86,
+  cdecl: cs_open(patch text, rate, err, len), cs_close, cs_note_on/off, cs_macro, cs_bend, cs_process
+  (replaces L/R), cs_idle, cs_sounding. Control calls are queued under a mutex and applied at sample 0
+  of the next cs_process, which runs on the mixer thread.
+- `calmsynth` beside Cargo.toml is a junction to a checkout (gitignored). The engine assumes a 64-bit
+  usize in wavetable.rs (`(seed as usize) << 32`); `x86.patch` is the fix applied to the checkout in
+  build\calmsynth-x86. On x86 the oscillator's own seed no longer reaches the random phase's upper bits.
+- Build: `cargo build --release` in src/cuesynth (.cargo/config.toml targets i686 and puts the output in
+  build\cuesynth-target). About 4 minutes from clean with -j 2. The DLL is 15 MB (all Airwindows).
+- tools/cuetest.c times it: first cs_open about 185 ms (one-time engine set-up), later patches 2 ms; a
+  512-frame block of these patches renders in 0.05 ms (11.6 ms of audio), worst 0.15 ms.
+- Cue patches use a 12 semitone bend range: the mod sets pitch with cs_bend(semitones / 12). The look
+  tone holds A4 while the view pitch changes, bend = -pitch / 89; off 0.15 s after it stops moving.
+- With -p2a_nospeech/-p2a_nosound the mixer runs on a thread with no device and logs "mix peak" to
+  nav.log, so tests can see that sound was made.
+
 ## Input
 
 - The game window (class Valve001, Unicode) is subclassed. WM_KEYDOWN for mod keys is eaten so the game

@@ -1,0 +1,15 @@
+diff --git a/engine/src/modules/oscillators/wavetable.rs b/engine/src/modules/oscillators/wavetable.rs
+index 8ccd6792..95693035 100644
+--- a/engine/src/modules/oscillators/wavetable.rs
++++ b/engine/src/modules/oscillators/wavetable.rs
+@@ -1244,8 +1244,8 @@ impl ModuleSpec for WavetableOscillator {
+             blend_was: STALE,
+             spreading: (1.0, 0.0),
+             spread_was: STALE,
+-            random: seed(numbering.seed(voice) ^ ((self.seed as usize) << 32)),
+-            seeded: seed(numbering.seed(voice) ^ ((self.seed as usize) << 32)),
++            random: seed(numbering.seed(voice) ^ (((self.seed as u64) << 32) as usize)),
++            seeded: seed(numbering.seed(voice) ^ (((self.seed as u64) << 32) as usize)),
+             warp: Warp::new(self.warp, self.warp_amount),
+             warps: [Warp::new(self.warp, self.warp_amount); MOST_COPIES],
+             warp_spread_was: STALE,

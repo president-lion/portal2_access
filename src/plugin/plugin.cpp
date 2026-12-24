@@ -12,6 +12,7 @@
 #include "settings.h"
 #include "audio.h"
 #include "nav.h"
+#include "synth.h"
 #include <stdio.h>
 #include <string.h>
 #include <string>
@@ -232,6 +233,7 @@ public:
         }
         SpeechInit();
         SettingsLoad();
+        SynthInit();
         AudioInit();
         NavInit();
         MenuInit();
@@ -247,6 +249,7 @@ public:
         RemoveHook();
         CaptionsShutdown();
         AudioShutdown();
+        SynthShutdown();
         PaintCapRemove();
         SpeechShutdown();
         Log("unloaded");

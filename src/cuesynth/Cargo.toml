@@ -1,0 +1,23 @@
+[package]
+name = "cuesynth"
+version = "0.1.0"
+edition = "2024"
+license = "GPL-3.0-only"
+description = "CalmSynth's engine behind a small C interface, for the mod's live sound cues."
+publish = false
+
+[lib]
+crate-type = ["cdylib"]
+
+[dependencies]
+# `calmsynth` is a checkout of CalmSynth (github.com/RoryMichie/CalmSynth), or a link to one, beside
+# this file. Built against commit 1b47079a.
+calmsynth-engine = { path = "calmsynth/engine" }
+calmsynth-patchfile = { path = "calmsynth/patchfile" }
+
+[profile.release]
+opt-level = 3
+lto = "thin"
+codegen-units = 4
+panic = "abort"
+debug = false

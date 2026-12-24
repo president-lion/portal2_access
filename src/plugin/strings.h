@@ -68,6 +68,8 @@ constexpr const char *SetChapterTitles = "Chapter titles and screen messages";
 constexpr const char *SetChamberSigns = "Chamber signs";
 constexpr const char *SetTurnTone = "Turn tone";
 constexpr const char *SetTurnToneVolume = "Turn tone volume";
+constexpr const char *SetLookTone = "Look tone";
+constexpr const char *SetLookToneVolume = "Look tone volume";
 
 // Facing and looking.
 constexpr const char *LookLevel = "level";

@@ -25,7 +25,15 @@ In game it speaks:
 
 While you turn, a short blip plays every 250 ms. North is the reference: the blip pans to where north
 is (facing east it is on the left) and is a fifth higher facing north, a fifth lower facing south. The
-mod calls +Y north, as Hammer's top view does. `sounds\turn.wav` replaces the blip.
+mod calls +Y north, as Hammer's top view does.
+
+While you look up or down, a tone plays, higher the further up you look: an octave above the middle
+looking straight up, an octave below straight down. It stops a moment after the view settles.
+
+Both cues are synthesized live by CalmSynth's engine (`cuesynth.dll`), from the patches
+`sounds\turn.calmsynth` and `sounds\look.calmsynth`; edit those with CalmSynth to change the sound. A
+`sounds\turn.wav` replaces the turn blip with a recording. Without cuesynth.dll the turn blip falls
+back to a built-in one and the look tone is silent.
 
 Each of these can be switched off in the Ctrl+M settings, which are kept in
 `portal2\addons\portal2_access\settings.ini`. Everything captioned is also written to `logs\captions.log`.
