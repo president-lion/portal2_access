@@ -42,8 +42,9 @@ const SynthStep kPulseSteps[] = {{0.0, 68, 0.7f, 0.06}, {0.125, 73, 0.7f, 0.06},
 const SynthStep kPulseChord[] = {{0, 68, 0.8f, 0.5}, {0, 73, 0.8f, 0.5}, {0, 75, 0.8f, 0.5}, {0, 80, 0.7f, 0.5}};
 const SynthStep kGlassChord[] = {{0, 61, 0.8f, 1.2}, {0, 68, 0.8f, 1.2}, {0, 73, 0.8f, 1.2}, {0, 75, 0.8f, 1.2}, {0, 80, 0.7f, 1.2}};
 // The glass chord plucked in 8ths (120 BPM) while the nearest cube can be picked up.
-const SynthStep kPluckSteps[] = {{0.0, 61, 0.7f, 0.1}, {0.0, 68, 0.7f, 0.1}, {0.0, 75, 0.7f, 0.1},
-                                 {0.25, 61, 0.7f, 0.1}, {0.25, 68, 0.7f, 0.1}, {0.25, 75, 0.7f, 0.1}};
+// An octave above the pad, so it stands out: C#5 G#5 D#6.
+const SynthStep kPluckSteps[] = {{0.0, 73, 0.9f, 0.08}, {0.0, 80, 0.9f, 0.08}, {0.0, 87, 0.9f, 0.08},
+                                 {0.25, 73, 0.9f, 0.08}, {0.25, 80, 0.9f, 0.08}, {0.25, 87, 0.9f, 0.08}};
 const float kPickupRange = 110, kPickupAngle = 35; // eye to cube centre; degrees off the view
 const float kCubeRange = 1200, kButtonRange = 1200, kPortalRange = 1500;
 const float kDuck = 0.45f;
@@ -302,7 +303,7 @@ void ThingsTick()
         canPick = !disabled;
     }
     if (canPick) {
-        SynthLevel(g_glassPluck, settings.cubeVolume / 100.0f * duck, cw.pan);
+        SynthLevel(g_glassPluck, settings.cubeVolume / 100.0f * (duck < 1 ? 0.75f : 1.0f), cw.pan);
         if (!g_pluckOn) {
             SynthLoop(g_glassPluck, kPluckSteps, 6, 0.5, false);
             Log1("cube in reach", cube->e, cw);

@@ -29,7 +29,7 @@ mk() {
 MKONLY=${MKONLY:-all}
 [ "$MKONLY" = portals ] || mk glass "if(h == 1, 1, if(h == 2, 0.35, if(h == 3, 0.12, if(h == 4, 0.28, if(h == 6, 0.1, if(h == 8, 0.14, 0))))))" 3 0.09 0.25 1 1 0.6 0.3 2.5 "Cube Glass Pad"
 # The glass timbre plucked: plays over the pad while a cube can be picked up.
-[ "$MKONLY" = portals ] || mk glass_pluck "if(h == 1, 1, if(h == 2, 0.35, if(h == 3, 0.12, if(h == 4, 0.28, if(h == 6, 0.1, if(h == 8, 0.14, 0))))))" 3 0.09 0.002 0.35 0 0.2 0.25 1.5 "Cube Glass Pluck"
+[ "$MKONLY" = portals ] || mk glass_pluck "if(h <= 16, (1 / h) * (1 + 0.6 * (h % 2)), 0)" 1 0 0.0005 0.16 0 0.1 0.2 1.2 "Cube Pluck"
 [ "$MKONLY" = portals ] || mk pulse "abs(sin(pi * h * 0.25)) / h" 1 0 0.001 0.12 0 0.05 0.15 0.8 "Floor Button Pulse"
 # Portals you can walk into: brighter. Behind glass or leading nowhere: muffled (few harmonics).
 mk hum_blue "if(h <= 14, 1 / h ^ 1.25, 0)" 2 0.06 0.3 1 1 0.4 0.1 1.5 "Blue Portal Hum"
@@ -41,7 +41,7 @@ mk hum_orange_closed "if(h == 1, 1, if(h == 2, 0.25, if(h == 3, 0.06, 0)))" 2 0.
 [ "$MKONLY" = portals ] || mk xylo "if(h == 1, 1, if(h == 3, 0.4, if(h == 6, 0.12, if(h == 10, 0.04, 0))))" 1 0 0.001 0.22 0 0.12 0.18 1.0 "Portal Xylophone"
 # Levels set by ear after the first renders.
 db() { CALMSYNTH_PATCH=$1.calmsynth $CS set "voice sum" "minimixer output dB" $2 > /dev/null; }
-[ "$MKONLY" = portals ] || { db glass -10; db glass_pluck -2; db pulse 4; db xylo 6; }
+[ "$MKONLY" = portals ] || { db glass -10; db glass_pluck 0; db pulse 4; db xylo 6; }
 { [ "$MKONLY" = pluck ] || [ "$MKONLY" = xylo ]; } && exit 0
 
 render() {

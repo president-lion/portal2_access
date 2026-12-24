@@ -1,6 +1,6 @@
 {
   "calmsynth": 15,
-  "name": "Cube Glass Pluck",
+  "name": "Cube Pluck",
   "author": "president-lion",
   "modules": [
     {
@@ -75,13 +75,13 @@
           "name": "sine",
           "table": 0
         },
-        "unison": 3,
+        "unison": 1,
         "warp mode": "none"
       },
       "rests": {
         "blend": 0.800000011920929,
         "copy FM depth": 0.25,
-        "detune": 0.09000000357627869,
+        "detune": 0.0,
         "frame": 0.0,
         "frame spread": 0.0,
         "frequency": 440.0,
@@ -113,8 +113,7 @@
       "settings": {},
       "rests": {
         "amplitude": 0.25,
-        "dB": 0.0,
-        "minimixer output dB": -2.0
+        "dB": 0.0
       }
     },
     {
@@ -129,13 +128,13 @@
         "retrigger on glide": false
       },
       "rests": {
-        "attack": 0.0020000000949949026,
+        "attack": 0.0005000000237487257,
         "attack halfway": 0.5,
-        "decay": 0.3499999940395355,
+        "decay": 0.1599999964237213,
         "decay halfway": 0.5,
         "gate": 1.0,
         "hold": 0.0,
-        "release": 0.20000000298023224,
+        "release": 0.10000000149011612,
         "release halfway": 0.5,
         "sustain": 0.0
       }
@@ -161,10 +160,10 @@
       "rests": {
         "buildup": 1.0,
         "damping": 14000.0,
-        "decay": 1.5,
+        "decay": 1.2000000476837158,
         "diffusion": 1.0,
         "low damping": 300.0,
-        "mix": 0.25,
+        "mix": 0.20000000298023224,
         "modulation": 0.0024999999441206455,
         "pre-delay": 0.0625,
         "size": 1.0,
@@ -236,7 +235,7 @@
   ],
   "tables": [
     {
-      "data": "eAHt1DsKwkAYReFf0Np1pBOynXQuQcE2O8hiBBcQLeNy7D13QEGwtLA44Q7zCITwcZn94XRcVdVqXe9nU7tL1XjLQd+fr5mn+TFn7oap7VmPjLovSztn3fbdsP14/zp3ruZTwDIS91HQwx7YgwjYgyh4H9gDexABexAF7wN7YA8iYA+i4H3w0x5A6vdAIDqAQHQAgegAAtEBBKIDCEQHEIgOIBAdQCA6gEB0AIHoAALRAQSiAwhEBxDIXzh8+Y96AvNFC84="
+      "data": "eAHt0zuqAkEUhOESbnAf4E3cgokLcA8uQ8xMFUwNFYzcgZiNubmPcAyMBJdhbOA/pRi5AME6FBTdA830x0xvMBrWJNW+9JxjOVsfynL/2HBPJ99uabyr9n9PS/eqaLkX9b6bZ+7uX9vNOVv29HNpeL0qCq83/1d3szN314dnN+c/WmPdJx2HSiDfQaXAD3IvxUOeOJhBcZAnDmZQHOSJgxkUB3niYAbFQZ44mEFxkOejHLhx7gsCiQMIJA4gkDiAQOIAAokDCCQOIJA4gEDiAAKJAwgkDiCQOIBA4gACiQMIJA4gkLdwePEeugGYsxtJ"
     }
   ]
 }
