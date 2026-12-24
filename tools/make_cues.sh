@@ -37,10 +37,12 @@ mk hum_orange "if(h <= 28, 1 / h ^ 1.05, 0)" 2 0.08 0.3 1 1 0.4 0.1 1.5 "Orange 
 mk hum_blue_closed "if(h == 1, 1, if(h == 2, 0.12, 0))" 2 0.06 0.4 1 1 0.4 0.15 1.5 "Blue Portal Hum, Closed Off"
 mk hum_orange_closed "if(h == 1, 1, if(h == 2, 0.25, if(h == 3, 0.06, 0)))" 2 0.08 0.4 1 1 0.4 0.15 1.5 "Orange Portal Hum, Closed Off"
 
+# A xylophone bar for "lined up to enter a portal": bar partials near 1, 3 and 6, hard and short.
+[ "$MKONLY" = portals ] || mk xylo "if(h == 1, 1, if(h == 3, 0.4, if(h == 6, 0.12, if(h == 10, 0.04, 0))))" 1 0 0.001 0.22 0 0.12 0.18 1.0 "Portal Xylophone"
 # Levels set by ear after the first renders.
 db() { CALMSYNTH_PATCH=$1.calmsynth $CS set "voice sum" "minimixer output dB" $2 > /dev/null; }
-[ "$MKONLY" = portals ] || { db glass -10; db glass_pluck -2; db pulse 4; }
-[ "$MKONLY" = pluck ] && exit 0
+[ "$MKONLY" = portals ] || { db glass -10; db glass_pluck -2; db pulse 4; db xylo 6; }
+{ [ "$MKONLY" = pluck ] || [ "$MKONLY" = xylo ]; } && exit 0
 
 render() {
   CALMSYNTH_PATCH=$1.calmsynth $CS render --out ../build/$1.wav --notes "$2" --png ../build/$1.png 2>&1 | grep loudness

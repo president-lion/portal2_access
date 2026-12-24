@@ -31,6 +31,8 @@ std::unordered_map<void *, bool> g_wasPressed, g_wasHeld;
 double g_lastScan = 0, g_lastTick = 0;
 bool g_pluckOn = false;
 bool g_glassOn = false, g_pulseOn = false, g_blueOn = false, g_orangeOn = false, g_blueShutOn = false, g_orangeShutOn = false;
+SynthCue *g_xyloBlue = nullptr, *g_xyloOrange = nullptr;
+bool g_xyloBlueOn = false, g_xyloOrangeOn = false;
 int g_blueState = 0, g_orangeState = 0; // 0 none, 1 open to you, 2 closed off
 void *g_pulseAt = nullptr, *g_glassAt = nullptr;
 
@@ -106,6 +108,47 @@ bool Reachable(void *portal, const Vec3 &eye, const Vec3 &at)
     return dx * dx + dy * dy + dz * dz < 40 * 40;
 }
 
+// Lined up to enter: a wall portal at walking height or a floor portal at or below your feet,
+// within reach on foot, with nothing in the way. `toward` is where to head to go in: the portal
+// itself from in front of it, otherwise the spot in front of it.
+const float kEnterRange = 250;
+// The xylophone plays each portal's own note, two octaves up, in 8ths.
+const SynthStep kXyloBlue[] = {{0, kBlueKey + 24, 0.8f, 0.08}, {0.25, kBlueKey + 24, 0.8f, 0.08}};
+const SynthStep kXyloOrange[] = {{0, kOrangeKey + 24, 0.8f, 0.08}, {0.25, kOrangeKey + 24, 0.8f, 0.08}};
+
+bool Enterable(void *portal, const Vec3 &eye, const Vec3 &centre, Vec3 &toward)
+{
+    Vec3 feet;
+    void *p = EntAt(1);
+    Vec3 ang = {0, 0, 0};
+    if (!p || !EntOrigin(p, feet) || !EntRead(portal, "m_angAbsRotation", ang)) return false;
+    const float deg = 57.2957795f;
+    float cp = cosf(ang.x / deg);
+    Vec3 f = {cp * cosf(ang.y / deg), cp * sinf(ang.y / deg), -sinf(ang.x / deg)};
+    float dx = centre.x - feet.x, dy = centre.y - feet.y;
+    if (dx * dx + dy * dy > kEnterRange * kEnterRange) return false;
+    float up = centre.z - feet.z;
+    if (f.z > 0.7f) { // floor portal: walk or drop in
+        if (up > 8 || up < -kEnterRange) return false;
+        toward = centre;
+    } else if (fabsf(f.z) < 0.5f) { // wall portal: its middle at walking height
+        if (up < 20 || up > 100) return false;
+        float front = (feet.x - centre.x) * f.x + (feet.y - centre.y) * f.y;
+        if (front > 24)
+            toward = centre;
+        else
+            toward = {centre.x + f.x * 48, centre.y + f.y * 48, centre.z};
+    } else {
+        return false; // ceiling or steep: not on foot
+    }
+    TraceHit hit;
+    Vec3 waist = {feet.x, feet.y, feet.z + 36};
+    if (!TraceLine(waist, toward, kMaskPlayerSolid, portal, hit)) return true;
+    if (hit.fraction >= 0.999f) return true;
+    float ex = hit.end.x - toward.x, ey = hit.end.y - toward.y, ez = hit.end.z - toward.z;
+    return ex * ex + ey * ey + ez * ez < 40 * 40;
+}
+
 void Log1(const char *what, void *e, const Where &w)
 {
     char line[200];
@@ -121,6 +164,9 @@ void AllOff()
     Hold(g_blueShut, g_blueShutOn, &kBlueKey, 1, false);
     Hold(g_orangeShut, g_orangeShutOn, &kOrangeKey, 1, false);
     g_blueState = g_orangeState = 0;
+    if (g_xyloBlueOn) SynthLoopStop(g_xyloBlue);
+    if (g_xyloOrangeOn) SynthLoopStop(g_xyloOrange);
+    g_xyloBlueOn = g_xyloOrangeOn = false;
     if (g_pulseOn) SynthLoopStop(g_pulse);
     g_pulseOn = false;
     if (g_pluckOn && g_glassPluck) SynthLoopStop(g_glassPluck);
@@ -141,6 +187,8 @@ void ThingsInit()
     g_orange = SynthLoad("hum_orange");
     g_blueShut = SynthLoad("hum_blue_closed");
     g_orangeShut = SynthLoad("hum_orange_closed");
+    g_xyloBlue = SynthLoad("xylo");
+    g_xyloOrange = SynthLoad("xylo");
 }
 
 void ThingsLevelStart()
@@ -184,7 +232,8 @@ void ThingsTick()
     for (auto &it : g_items) {
         if (EntAt(it.slot) != it.e || !EntCentre(it.e, at)) continue;
         Where w = Locate(eye, pitch, yaw, at);
-        bool heard = Heard(it.e, eye, at, w.dist);
+        // Portals are heard through glass (muffled when closed off); everything else only in this area.
+        bool heard = Heard(it.e, eye, at, w.dist, it.kind == Portal ? kMaskVisible : kMaskSolid);
         switch (it.kind) {
         case Cube: {
             int type = -1;
@@ -301,6 +350,35 @@ void ThingsTick()
     Hold(g_blueShut, g_blueShutOn, &kBlueKey, 1, blueState == 2);
     Hold(g_orange, g_orangeOn, &kOrangeKey, 1, orangeState == 1);
     Hold(g_orangeShut, g_orangeShutOn, &kOrangeKey, 1, orangeState == 2);
+    // Lined up to go in: the portal's note on a xylophone, from the way in.
+    struct X {
+        SynthCue *cue;
+        bool &on;
+        const Item *item;
+        int state;
+        Vec3 at;
+        const SynthStep *steps;
+        const char *name;
+    } xs[] = {{g_xyloBlue, g_xyloBlueOn, blue, blueState, blueAt, kXyloBlue, "blue"},
+              {g_xyloOrange, g_xyloOrangeOn, orange, orangeState, orangeAt, kXyloOrange, "orange"}};
+    for (auto &x : xs) {
+        Vec3 toward;
+        bool want = x.cue && x.state == 1 && Enterable(x.item->e, eye, x.at, toward);
+        if (want) {
+            Where tw = Locate(eye, pitch, yaw, toward);
+            SynthLevel(x.cue, settings.portalVolume / 100.0f * duck, tw.pan);
+            if (!x.on) {
+                SynthLoop(x.cue, x.steps, 2, 0.5, false);
+                _snprintf_s(line, _TRUNCATE, "thing %s portal lined up, pan %.2f", x.name, tw.pan);
+                LogTo("scan.log", line);
+            }
+        } else if (x.on) {
+            SynthLoopStop(x.cue);
+            _snprintf_s(line, _TRUNCATE, "thing %s portal no longer lined up", x.name);
+            LogTo("scan.log", line);
+        }
+        x.on = want;
+    }
 }
 
 } // namespace p2a

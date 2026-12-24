@@ -25,10 +25,12 @@ bool TraceLine(const Vec3 &a, const Vec3 &b, unsigned mask, void *ignore, TraceH
 // A box (half sizes `half`) swept from a to b.
 bool TraceBox(const Vec3 &a, const Vec3 &b, const Vec3 &half, unsigned mask, TraceHit &out);
 // True when nothing solid stands between the eye and the point (or the thing itself is hit first).
-bool CanSee(const Vec3 &eye, const Vec3 &at, void *thing);
-// Whether a thing should be heard: in sight now or within the last 2 s, or very near (150 units).
-// Things behind the walls of another room stay quiet. Traces each thing at most every 0.15 s.
-bool Heard(void *thing, const Vec3 &eye, const Vec3 &at, float dist);
+bool CanSee(const Vec3 &eye, const Vec3 &at, void *thing, unsigned mask = kMaskVisible);
+// Whether a thing should be heard: in this area (a clear line from the eye through which you could
+// reach it: walls, glass and grates all block) now or within the last 2 s, or very near (100 units).
+// Things in other rooms, behind glass or through a portal stay quiet. Each thing is traced at most
+// every 0.15 s. Pass kMaskVisible to hear things seen through glass too.
+bool Heard(void *thing, const Vec3 &eye, const Vec3 &at, float dist, unsigned mask = kMaskSolid);
 void HeardReset(); // at level change
 
 } // namespace p2a

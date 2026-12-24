@@ -120,10 +120,10 @@ bool TraceBox(const Vec3 &a, const Vec3 &b, const Vec3 &half, unsigned mask, Tra
     return Trace(a, b, &half, mask, nullptr, out);
 }
 
-bool CanSee(const Vec3 &eye, const Vec3 &at, void *thing)
+bool CanSee(const Vec3 &eye, const Vec3 &at, void *thing, unsigned mask)
 {
     TraceHit h;
-    if (!TraceLine(eye, at, kMaskVisible, nullptr, h)) return true; // no trace: don't hide things
+    if (!TraceLine(eye, at, mask, nullptr, h)) return true; // no trace: don't hide things
     if (h.fraction >= 0.999f || (thing && h.entity == thing)) return true;
     // Stopped close to the point: a portal on its wall, a button sunk in the floor.
     float dx = h.end.x - at.x, dy = h.end.y - at.y, dz = h.end.z - at.z;
@@ -137,14 +137,14 @@ struct Sight {
 std::unordered_map<void *, Sight> g_sight;
 } // namespace
 
-bool Heard(void *thing, const Vec3 &eye, const Vec3 &at, float dist)
+bool Heard(void *thing, const Vec3 &eye, const Vec3 &at, float dist, unsigned mask)
 {
-    if (dist < 150 || !g_traceRay) return true;
+    if (dist < 100 || !g_traceRay) return true;
     double t = Now();
     Sight &s = g_sight[thing];
     if (t - s.checked >= 0.15) {
         s.checked = t;
-        if (CanSee(eye, at, thing)) s.seen = t;
+        if (CanSee(eye, at, thing, mask)) s.seen = t;
     }
     return t - s.seen < 2.0;
 }

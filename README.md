@@ -58,10 +58,15 @@ Things in the chamber, the nearest of each, the same way:
   full chord.
 - Open portals: blue hums softly, orange a little brighter. A portal you can walk into now (its
   partner is open and nothing like glass or a grate is in the way) sounds bright; one that is
-  closed off sounds muffled.
+  closed off sounds muffled. When you are lined up to go into one on foot (a wall portal at walking
+  height or a floor portal at or below you, within about 6 metres, nothing in the way), its note
+  plays on a xylophone in 8ths from the way in: the portal itself from in front, otherwise the spot
+  in front of it.
 
-Only things in sight are heard (or seen in the last two seconds, or right next to you), so the
-next room stays quiet until you get there.
+Only things in the area you are in are heard (in a clear line you could walk or reach along, or in
+one the last two seconds, or right next to you): walls, glass and grates all cut them off, so the
+next room, and whatever is on the far side of a portal, stays quiet until you go there. Portals
+themselves are still heard through glass, muffled.
 
 When nothing else is the objective, the pad points at the chamber's exit door once you are in that
 part of the map, then at the exit elevator once you pass the exit grill; stepping in resolves it.
