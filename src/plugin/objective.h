@@ -10,5 +10,7 @@ void ObjectiveLevelStart();
 void ObjectiveLevelEnd();
 void ObjectiveTick();
 void ObjectiveStop();
+// The completion bell alone: F A C F A C strummed upward, from a direction (-1 left .. 1 right).
+void ObjectiveBell(float pan, float volume);
 
 } // namespace p2a

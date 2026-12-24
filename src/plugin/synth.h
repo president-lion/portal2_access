@@ -19,6 +19,19 @@ void SynthBend(SynthCue *c, float bend);
 void SynthMacro(SynthCue *c, int index, float value);
 void SynthLevel(SynthCue *c, float volume, float pan); // applied in the mixer
 
+// A rhythm played on the mixer's thread, to the sample: steps (seconds from the loop's start, key,
+// velocity, how long the key is held) repeating every `length` seconds, or once when `once`.
+// Starting a loop replaces the cue's last one; stopping lets its held keys go.
+struct SynthStep {
+    double at;
+    int key;
+    float velocity;
+    double gate;
+};
+void SynthLoop(SynthCue *c, const SynthStep *steps, int count, double length, bool once);
+void SynthLoopStop(SynthCue *c);
+bool SynthLoopRunning(SynthCue *c);
+
 // Mixer side (audio thread): adds each cue's next block into the stereo accumulator.
 void SynthMixAll(float *interleaved, int frames);
 

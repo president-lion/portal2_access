@@ -13,5 +13,7 @@ void CaptionsPlayerActive();
 void CaptionsTick();
 // Caption history: back one line (older) or forward one line (newer).
 void CaptionsHistory(int dir);
+// True while a line of dialogue is on screen (its caption's duration), so cues can step back.
+bool DialoguePlaying();
 
 } // namespace p2a

@@ -18,9 +18,11 @@ PORTAL 2 ACCESS - START HERE
    When the game wants you to stand somewhere or look at something, a pad plays from that
    direction. It gets brighter and fuller as you get nearer, and resolves into a major chord
    with a bell when you have done it.
+   Things you can use (buttons, cores to pick up) play a plucked bell beat; press Use on one and
+   the bell rings. Open chamber doors play a soft "da da"; walking through rings the bell.
    The sounds are CalmSynth patches in portal2\addons\portal2_access\sounds (turn, look and
    objective .calmsynth), played live. To replace the blip with a recording, put a turn.wav there.
-   Turn tone, look tone, objective sound and their volumes are in the Ctrl+M settings.
+   Turn tone, look tone, objective, things to use, open doors and their volumes are in the Ctrl+M settings.
    Ctrl+M opens the mod settings: Up and Down to move, Enter to switch a setting on or off,
    Escape to close. While it is open the game does not get your keys.
 6. In Options, Keyboard/Mouse, Edit Keys/Buttons: Enter, then press the new key, to change a binding.

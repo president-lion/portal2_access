@@ -2,6 +2,7 @@
 // message display (chapter titles, "Saved." and other env_message / game_text text), and reads the
 // chamber sign data for the current map.
 #include "captions.h"
+#include "ents.h"
 #include "detour.h"
 #include "game.h"
 #include "log.h"
@@ -53,6 +54,13 @@ bool g_signsLoaded = false;
 std::string g_map;
 double g_playerActiveAt = 0;
 bool g_signPending = false;
+int g_signSlot = -1; // the chamber sign screen, once found this level
+void *g_signEnt = nullptr;
+void ForgetSign()
+{
+    g_signSlot = -1;
+    g_signEnt = nullptr;
+}
 bool g_cvarsPending = true;
 
 void Remember(const std::string &line)
@@ -110,12 +118,19 @@ std::wstring StripSpeaker(const std::wstring &s)
     return s.substr(c + 2);
 }
 
-void OnCaption(const wchar_t *caption)
+static double g_dialogueUntil = 0;
+bool DialogueNow() { return Now() < g_dialogueUntil; }
+
+void OnCaption(const wchar_t *caption, float duration)
 {
     if (!caption || !*caption) return;
     bool sfx;
     double norepeat;
     std::wstring text = CleanCaption(caption, sfx, norepeat);
+    if (!sfx && duration > 0 && duration < 30) {
+        double until = Now() + duration;
+        if (until > g_dialogueUntil) g_dialogueUntil = until;
+    }
     if (text.empty()) return;
     double t = Now();
     auto it = g_lastSeen.find(text);
@@ -135,7 +150,7 @@ void OnCaption(const wchar_t *caption)
 void __fastcall CaptionHook(void *self, void *edx, const wchar_t *caption, float duration, int fromplayer, int direct)
 {
     __try {
-        OnCaption(caption);
+        OnCaption(caption, duration);
     } __except (EXCEPTION_EXECUTE_HANDLER) {
         Log("captions: exception in caption hook");
     }
@@ -341,7 +356,34 @@ void CaptionsPlayerActive()
 {
     g_playerActiveAt = Now();
     g_signPending = true;
+    ForgetSign();
     g_cvarsPending = true;
+}
+
+static double g_signCheck = 0;
+
+static bool SignScreenOn()
+{
+    if (!EntsReady()) return false;
+    int &slot = g_signSlot;
+    void *&ent = g_signEnt;
+    if (slot >= 0 && EntAt(slot) == ent) {
+        int flags = 0;
+        return EntRead(ent, "m_fScreenFlags", flags) && (flags & 1);
+    }
+    slot = -1;
+    for (int i = 0; i < EntsCount(); i++) {
+        void *e = EntAt(i);
+        if (!e || strcmp(EntClass(e), "vgui_screen") != 0) continue;
+        const char *n = EntName(e);
+        size_t len = strlen(n);
+        if (len < 10 || _stricmp(n + len - 10, "info_panel") != 0) continue;
+        slot = i;
+        ent = e;
+        int flags = 0;
+        return EntRead(e, "m_fScreenFlags", flags) && (flags & 1);
+    }
+    return false;
 }
 
 void CaptionsTick()
@@ -350,9 +392,14 @@ void CaptionsTick()
         g_cvarsPending = false;
         CaptionsApplyCvars();
     }
-    if (g_signPending && !GameUIVisible() && Now() - g_playerActiveAt > 1.5) {
-        g_signPending = false;
-        if (settings.chamberSigns) AnnounceSign();
+    // The chamber sign is a vgui_screen (panel sp_progress_sign, named ...info_panel) that every map
+    // starts switched off and turns on as you come to it; it is read when it comes on.
+    if (g_signPending && !GameUIVisible() && Now() - g_playerActiveAt > 1.5 && Now() - g_signCheck > 0.25) {
+        g_signCheck = Now();
+        if (SignScreenOn()) {
+            g_signPending = false;
+            if (settings.chamberSigns) AnnounceSign();
+        }
     }
 }
 
@@ -388,5 +435,7 @@ void CaptionsHistory(int dir)
     g_lastHistoryKey = Now();
     Speak(g_history[g_historyPos]);
 }
+
+bool DialoguePlaying() { return DialogueNow(); }
 
 } // namespace p2a

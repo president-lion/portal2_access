@@ -4,6 +4,7 @@
 #include "menu.h"
 #include "modmenu.h"
 #include "nav.h"
+#include "markers.h"
 #include "speech.h"
 #include <windows.h>
 
@@ -84,8 +85,11 @@ LRESULT CALLBACK Proc(HWND h, UINT m, WPARAM w, LPARAM l)
             if (m == WM_KEYDOWN || m == WM_SYSKEYDOWN) {
                 bool repeat = (l & (1 << 30)) != 0;
                 eat = OnKeyDown((int)w, repeat);
-                if (!eat && !repeat && !ModMenuIsOpen())
-                    NavLookKey((int)w, true, Down(VK_SHIFT) || Down(VK_CONTROL) || Down(VK_MENU));
+                if (!eat && !repeat && !ModMenuIsOpen()) {
+                    bool mods = Down(VK_SHIFT) || Down(VK_CONTROL) || Down(VK_MENU);
+                    NavLookKey((int)w, true, mods);
+                    if (!mods) MarkersKey((int)w);
+                }
                 g_swallowChar = eat;
             } else if (m == WM_KEYUP || m == WM_SYSKEYUP) {
                 NavLookKey((int)w, false, false);

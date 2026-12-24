@@ -13,7 +13,8 @@ pub struct Synth {
     engine: Engine,
     planner: Planner,
     document: Document,
-    queue: Mutex<Vec<Played>>,
+    /// What was played, each with the frame of the next block it falls on (0 for most calls).
+    queue: Mutex<Vec<(usize, Played)>>,
     events: Vec<Event>,
     /// Pitch bend and macros glide to where they were set over the next block, in steps of
     /// [`STEP`] samples, so a value moved once a block does not step audibly.
@@ -92,7 +93,7 @@ fn push(s: *mut Synth, p: Played) {
     }
     let s = unsafe { &*s };
     if let Ok(mut q) = s.queue.lock() {
-        q.push(p);
+        q.push((0, p));
     }
 }
 
@@ -128,14 +129,14 @@ pub extern "C" fn cs_process(s: *mut Synth, left: *mut f32, right: *mut f32, fra
     let (l, r) = unsafe { (std::slice::from_raw_parts_mut(left, frames), std::slice::from_raw_parts_mut(right, frames)) };
     s.events.clear();
     if let Ok(mut q) = s.queue.lock() {
-        for p in q.drain(..) {
+        for (at, p) in q.drain(..) {
             match p {
                 Played::Bend { value } => s.bend.target = value,
                 Played::Macro { index, value } => match s.macros.iter_mut().find(|(i, _)| *i == index) {
                     Some((_, g)) => g.target = value,
                     None => s.macros.push((index, Glide { now: value, target: value })),
                 },
-                _ => s.events.push(Event { at: 0, played: p }),
+                _ => s.events.push(Event { at: at.min(frames - 1), played: p }),
             }
         }
     }
@@ -163,6 +164,7 @@ pub extern "C" fn cs_process(s: *mut Synth, left: *mut f32, right: *mut f32, fra
         }
         at += STEP;
     }
+    s.events.sort_by_key(|e| e.at);
     s.engine.process(&s.events, l, r);
     // A module whose state ran away is built anew, as the plugin does.
     let unsound: Vec<_> = s.engine.take_unsound().collect();
@@ -193,4 +195,19 @@ pub extern "C" fn cs_idle(s: *mut Synth) -> bool {
     let s = unsafe { &*s };
     let queued = s.queue.lock().map(|q| !q.is_empty()).unwrap_or(false);
     !queued && s.engine.sounding() == 0
+}
+
+/// A key pressed (velocity above 0) or released (0) at a frame of the next `cs_process` block, for
+/// rhythms that must not wait for the block's start. A frame past the block's end is its last.
+#[unsafe(no_mangle)]
+pub extern "C" fn cs_note_at(s: *mut Synth, key: u8, velocity: f32, frame: u32) {
+    if s.is_null() {
+        return;
+    }
+    let key = key.min(127);
+    let p = if velocity > 0.0 { Played::Pressed { key, velocity: velocity.min(1.0) } } else { Played::Released { key } };
+    let s = unsafe { &*s };
+    if let Ok(mut q) = s.queue.lock() {
+        q.push((frame as usize, p));
+    }
 }

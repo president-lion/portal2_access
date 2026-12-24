@@ -49,17 +49,26 @@ const int kResolvedCount = 6;
 const double kResolveHold = 1.8;
 const int kBellKeys[] = {65, 69, 72, 77, 81, 84}; // F4 A4 C5 F5 A5 C6, an octave over the pad
 const double kStrum = 0.07;                        // seconds between bell notes, rising
-int g_bellNext = 0;
-double g_resolveStart = 0;
 float g_lastPan = 0;
 double g_resolveUntil = 0;
 int g_currentSlot = -1;
 
+} // namespace
+
+void ObjectiveBell(float pan, float volume)
+{
+    if (!g_bell) return;
+    SynthStep steps[kResolvedCount];
+    for (int i = 0; i < kResolvedCount; i++) steps[i] = {i * kStrum, kBellKeys[i], 0.8f, kResolveHold - i * kStrum};
+    SynthLevel(g_bell, volume, pan);
+    SynthLoop(g_bell, steps, kResolvedCount, kResolveHold, true);
+}
+
+namespace {
+
 void ResolvedOff()
 {
     for (int i = 0; i < kResolvedCount; i++) SynthNoteOff(g_pad, kResolved[i]);
-    for (int i = 0; i < kResolvedCount; i++) SynthNoteOff(g_bell, kBellKeys[i]);
-    g_bellNext = kResolvedCount;
     g_resolveUntil = 0;
 }
 
@@ -91,9 +100,7 @@ void Resolve(double t)
         if (!sounding[kResolved[j]]) SynthNoteOn(g_pad, kResolved[j], 0.75f);
     SynthMacro(g_pad, 0, 1.0f);
     g_resolveUntil = t + kResolveHold;
-    g_resolveStart = t;
-    g_bellNext = 0;
-    SynthLevel(g_bell, settings.objectiveVolume / 100.0f, g_lastPan);
+    ObjectiveBell(g_lastPan, settings.objectiveVolume / 100.0f);
     LogTo("scan.log", "objective: done, resolving");
 }
 
@@ -166,8 +173,6 @@ void ObjectiveTick()
         return;
     }
     if (g_resolveUntil) {
-        while (g_bellNext < kResolvedCount && t >= g_resolveStart + g_bellNext * kStrum)
-            SynthNoteOn(g_bell, kBellKeys[g_bellNext++], 0.8f);
         if (t < g_resolveUntil) return;
         ResolvedOff();
     }

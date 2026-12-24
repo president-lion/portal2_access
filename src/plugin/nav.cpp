@@ -228,7 +228,7 @@ void NavSayFacing()
 bool NavGetAngles(float &pitch, float &yaw) { return GetAngles(pitch, yaw); }
 
 // A Source key name ("UPARROW", "KP_8", "W") as a virtual key; 0 when unknown.
-static int KeyNameToVk(const char *n)
+int KeyNameToVk(const char *n)
 {
     if (!n || !*n) return 0;
     if (!n[1]) {
@@ -250,6 +250,12 @@ static int KeyNameToVk(const char *n)
     for (auto &e : names)
         if (_stricmp(n, e.name) == 0) return e.vk;
     return 0;
+}
+
+int NavBoundKey(const char *binding)
+{
+    if (!g.engineClient) return 0;
+    return KeyNameToVk(vcall<const char *, const char *>(g.engineClient, vt::EngineClient_KeyLookupBinding, binding));
 }
 
 static void CheckLookBinds(double t)

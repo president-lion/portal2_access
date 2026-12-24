@@ -40,8 +40,17 @@ the chord grows: F, then C, G, B flat and a high C when you are there. Looking-o
 nearer as looking closer to the spot. When the check is done, the pad resolves into F major
 (F A C F A C) with a bell strummed up the same chord, and fades.
 
+Smaller objectives have their own sounds, from their direction and louder nearer; only the nearest
+of each kind plays, and both drop back while dialogue is on screen:
+- Things to use (pedestal and wall buttons, cores you can pick up): a plucked bell beat at 120 BPM,
+  F4 F5 F4 F5. Pressing Use on it stops the beat and rings the completion bell. A pedestal button
+  comes back once it pops up again.
+- Open test chamber doors: a soft "da da" pluck. Walking through rings the completion bell.
+
+The chamber sign is read when the map switches it on, as you come to it, not when the level loads.
+
 All three cues are synthesized live by CalmSynth's engine (`cuesynth.dll`), from the patches
-`sounds\turn.calmsynth`, `sounds\look.calmsynth` and `sounds\objective.calmsynth`, `sounds\bell.calmsynth`; edit those with CalmSynth to change the sound. A
+`sounds\turn.calmsynth`, `sounds\look.calmsynth` and `sounds\objective.calmsynth`, `sounds\bell.calmsynth`, `sounds\beat.calmsynth`, `sounds\door.calmsynth`; edit those with CalmSynth to change the sound. A
 `sounds\turn.wav` replaces the turn blip with a recording. Without cuesynth.dll the turn blip falls
 back to a built-in one and the look tone is silent.
 

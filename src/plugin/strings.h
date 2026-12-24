@@ -72,6 +72,10 @@ constexpr const char *SetLookTone = "Look tone";
 constexpr const char *SetLookToneVolume = "Look tone volume";
 constexpr const char *SetObjective = "Objective sound";
 constexpr const char *SetObjectiveVolume = "Objective sound volume";
+constexpr const char *SetInteract = "Things to use sound";
+constexpr const char *SetInteractVolume = "Things to use volume";
+constexpr const char *SetDoor = "Open door sound";
+constexpr const char *SetDoorVolume = "Open door volume";
 
 // Facing and looking.
 constexpr const char *LookLevel = "level";

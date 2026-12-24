@@ -15,6 +15,7 @@
 #include "synth.h"
 #include "ents.h"
 #include "objective.h"
+#include "markers.h"
 #include <stdio.h>
 #include <string.h>
 #include <string>
@@ -197,6 +198,8 @@ void PollInbox()
             RepeatLast();
         else if (line.rfind("cmd ", 0) == 0)
             ClientCmd(line.c_str() + 4);
+        else if (line.rfind("fields ", 0) == 0)
+            EntDumpFields(line.c_str() + 7);
         else if (line.rfind("mark ", 0) == 0)
             LogTo("speech.log", line.c_str());
         else if (line == "quit")
@@ -214,6 +217,7 @@ void Tick()
         CaptionsTick();
         NavTick();
         ObjectiveTick();
+        MarkersTick();
     } __except (EXCEPTION_EXECUTE_HANDLER) {
         static int crashes = 0;
         if (crashes++ < 5) Log("tick: exception 0x%08lx caught", GetExceptionCode());
@@ -241,6 +245,7 @@ public:
         NavInit();
         EntsInit();
         ObjectiveInit();
+        MarkersInit();
         MenuInit();
         InstallHook();
         if (!HasLaunchFlag("-p2a_nopaintcap")) PaintCapInstall();
@@ -288,6 +293,7 @@ public:
         Log("level shutdown");
         NavLevelEnd();
         ObjectiveLevelEnd();
+        MarkersLevelEnd();
     }
     void ClientFullyConnect(void *) override {}
     void ClientActive(void *) override
@@ -296,6 +302,7 @@ public:
         CaptionsPlayerActive();
         NavLevelStart();
         ObjectiveLevelStart();
+        MarkersLevelStart();
     }
     void ClientDisconnect(void *) override {}
     void ClientPutInServer(void *, char const *) override {}

@@ -23,6 +23,8 @@ bool EntOrigin(void *e, Vec3 &out);
 // The player's eye: origin + view offset. False when there is no player.
 bool EntPlayerEye(Vec3 &out);
 void *EntFindByName(const char *name);
+// Test aid: writes every data-map field of the first entity of a class, with its value, to fields.log.
+void EntDumpFields(const char *classname);
 
 template <typename T>
 inline bool EntRead(void *e, const char *field, T &out)

@@ -15,6 +15,10 @@ struct Settings {
     int lookToneVolume = 40;   // percent
     bool objectiveSound = true; // a pad that brightens as you near the current objective
     int objectiveVolume = 50;   // percent
+    bool interactSound = true;  // a plucked bell beat on things to use
+    int interactVolume = 45;    // percent
+    bool doorSound = true;      // a soft "da da" on open doors
+    int doorVolume = 30;        // percent
 };
 extern Settings settings;
 

@@ -30,6 +30,10 @@ const Item kItems[] = {
     {str::SetLookToneVolume, nullptr, &Settings::lookToneVolume},
     {str::SetObjective, &Settings::objectiveSound, nullptr},
     {str::SetObjectiveVolume, nullptr, &Settings::objectiveVolume},
+    {str::SetInteract, &Settings::interactSound, nullptr},
+    {str::SetInteractVolume, nullptr, &Settings::interactVolume},
+    {str::SetDoor, &Settings::doorSound, nullptr},
+    {str::SetDoorVolume, nullptr, &Settings::doorVolume},
 };
 const int kCount = sizeof kItems / sizeof kItems[0];
 

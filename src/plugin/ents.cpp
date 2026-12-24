@@ -2,6 +2,7 @@
 #include "log.h"
 #include "sdk.h"
 #include <windows.h>
+#include <stdio.h>
 #include <string.h>
 #include <string>
 #include <unordered_map>
@@ -138,10 +139,25 @@ void *EntFromHandle(uint32_t h)
     return g_list[i].m_pEntity;
 }
 
+static int SlowFieldOffset(const void *dmv, const char *field);
+
 int EntFieldOffset(void *e, const char *field)
 {
     const datamap_t *dm = MapOf(e);
     if (!dm) return -1;
+    // Callers pass string literals, so the pointer is a key that needs no hashing of the text.
+    static std::unordered_map<const datamap_t *, std::unordered_map<const char *, int>> quick;
+    auto &q = quick[dm];
+    auto qi = q.find(field);
+    if (qi != q.end()) return qi->second;
+    int found = SlowFieldOffset(dm, field);
+    q[field] = found;
+    return found;
+}
+
+static int SlowFieldOffset(const void *dmv, const char *field)
+{
+    const datamap_t *dm = (const datamap_t *)dmv;
     auto it = g_fields.find(dm);
     if (it == g_fields.end()) {
         if (!SafeWalk(dm, &g_fields[dm])) Log("ents: data map walk failed for %p", dm);
@@ -172,6 +188,60 @@ bool EntPlayerEye(Vec3 &out)
     EntRead(p, "m_vecViewOffset", v);
     out = {o.x + v.x, o.y + v.y, o.z + v.z};
     return true;
+}
+
+static void DumpMap(void *e, const datamap_t *dm, int base, FILE *f, int depth)
+{
+    for (; dm && depth < 16; dm = dm->baseMap) {
+        fprintf(f, "  -- %s\n", dm->dataClassName ? dm->dataClassName : "?");
+        for (int i = 0; i < dm->dataNumFields; i++) {
+            const typedescription_t &d = dm->dataDesc[i];
+            if (!d.fieldName) continue;
+            const char *p = (const char *)e + base + d.fieldOffset;
+            fprintf(f, "  %-40s type %2d off %5d", d.fieldName, d.fieldType, base + d.fieldOffset);
+            switch (d.fieldType) {
+            case 1: case 16: fprintf(f, " = %g", *(const float *)p); break;
+            case 5: case 13: case 17: fprintf(f, " = %d (0x%x)", *(const int *)p, *(const int *)p); break;
+            case 6: fprintf(f, " = %d", *(const bool *)p); break;
+            case 7: fprintf(f, " = %d", *(const short *)p); break;
+            case 2: case 18: case 19: {
+                const char *str = *(const char *const *)p;
+                fprintf(f, " = \"%s\"", str && Readable(str, 1) ? str : "");
+                break;
+            }
+            case 3: case 15: fprintf(f, " = %g %g %g", ((const float *)p)[0], ((const float *)p)[1], ((const float *)p)[2]); break;
+            }
+            fprintf(f, "\n");
+            if (d.fieldType == kFieldEmbedded && d.td) DumpMap(e, d.td, base + d.fieldOffset, f, depth + 1);
+        }
+    }
+}
+
+static bool SafeDump(void *e, const datamap_t *dm, FILE *f)
+{
+    __try {
+        DumpMap(e, dm, 0, f, 0);
+        return true;
+    } __except (EXCEPTION_EXECUTE_HANDLER) {
+        return false;
+    }
+}
+
+void EntDumpFields(const char *classname)
+{
+    std::string path = ModDir() + "logs\\fields.log";
+    FILE *f = fopen(path.c_str(), "a");
+    if (!f) return;
+    int n = 0;
+    for (int i = 0; i < kNumEntries && n < 3; i++) {
+        void *e = EntAt(i);
+        if (!e || _stricmp(EntClass(e), classname) != 0) continue;
+        n++;
+        fprintf(f, "== %s slot %d name \"%s\"\n", classname, i, EntName(e));
+        if (!SafeDump(e, MapOf(e), f)) fprintf(f, "  (fault)\n");
+    }
+    if (!n) fprintf(f, "== %s: none\n", classname);
+    fclose(f);
 }
 
 void *EntFindByName(const char *name)

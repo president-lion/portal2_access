@@ -4,6 +4,7 @@
 #include <math.h>
 #include <stdio.h>
 #include <string>
+#include <algorithm>
 #include <vector>
 
 namespace p2a {
@@ -18,6 +19,7 @@ typedef void(__cdecl *cs_macro_t)(void *, unsigned, float);
 typedef void(__cdecl *cs_bend_t)(void *, float);
 typedef void(__cdecl *cs_process_t)(void *, float *, float *, size_t);
 typedef bool(__cdecl *cs_idle_t)(void *);
+typedef void(__cdecl *cs_note_at_t)(void *, unsigned char, float, unsigned);
 
 HMODULE g_dll = nullptr;
 cs_open_t cs_open;
@@ -28,6 +30,8 @@ cs_macro_t cs_macro;
 cs_bend_t cs_bend;
 cs_process_t cs_process;
 cs_idle_t cs_idle;
+cs_note_at_t cs_note_at;
+long long g_now = 0; // samples mixed so far
 
 const double kRate = 44100;
 const int kMaxBlock = 4096;
@@ -37,7 +41,15 @@ const int kMaxBlock = 4096;
 struct SynthCue {
     void *h = nullptr;
     volatile float volume = 1, pan = 0;
+    float gl = -1, gr = -1; // gains of the last block, ramped from
     std::string name;
+    // The loop (mixer thread, under g_lock).
+    std::vector<SynthStep> steps;
+    long long loopStart = 0, lengthSamples = 0;
+    long long cycle = 0;
+    size_t nextStep = 0;
+    bool looping = false, once = false;
+    std::vector<std::pair<long long, int>> offs; // when each held key is let go
 };
 
 namespace {
@@ -67,8 +79,9 @@ void SynthInit()
     GETP(cs_bend);
     GETP(cs_process);
     GETP(cs_idle);
+    GETP(cs_note_at);
 #undef GETP
-    if (!cs_open || !cs_close || !cs_note_on || !cs_note_off || !cs_macro || !cs_bend || !cs_process || !cs_idle) {
+    if (!cs_open || !cs_close || !cs_note_on || !cs_note_off || !cs_macro || !cs_bend || !cs_process || !cs_idle || !cs_note_at) {
         Log("synth: cuesynth.dll is missing entry points");
         FreeLibrary(g_dll);
         g_dll = nullptr;
@@ -141,22 +154,95 @@ void SynthLevel(SynthCue *c, float volume, float pan)
     c->pan = pan < -1 ? -1 : pan > 1 ? 1 : pan;
 }
 
+void SynthLoop(SynthCue *c, const SynthStep *steps, int count, double length, bool once)
+{
+    if (!c || !c->h || count <= 0) return;
+    EnterCriticalSection(&g_lock);
+    for (auto &o : c->offs) cs_note_at(c->h, (unsigned char)o.second, 0, 0);
+    c->offs.clear();
+    c->steps.assign(steps, steps + count);
+    std::sort(c->steps.begin(), c->steps.end(), [](const SynthStep &a, const SynthStep &b) { return a.at < b.at; });
+    c->lengthSamples = (long long)(length * kRate);
+    if (c->lengthSamples < 1) c->lengthSamples = 1;
+    c->loopStart = g_now + 64; // a moment from now: the next block
+    c->cycle = 0;
+    c->nextStep = 0;
+    c->once = once;
+    c->looping = true;
+    LeaveCriticalSection(&g_lock);
+}
+
+void SynthLoopStop(SynthCue *c)
+{
+    if (!c || !c->h) return;
+    EnterCriticalSection(&g_lock);
+    c->looping = false;
+    for (auto &o : c->offs) cs_note_at(c->h, (unsigned char)o.second, 0, 0);
+    c->offs.clear();
+    LeaveCriticalSection(&g_lock);
+}
+
+bool SynthLoopRunning(SynthCue *c) { return c && c->looping; }
+
+// Plays the loop's notes that fall in this block, each at its frame.
+static void RunLoop(SynthCue *c, int frames)
+{
+    long long end = g_now + frames;
+    for (size_t i = 0; i < c->offs.size();) {
+        if (c->offs[i].first < end) {
+            long long at = c->offs[i].first - g_now;
+            cs_note_at(c->h, (unsigned char)c->offs[i].second, 0, (unsigned)(at < 0 ? 0 : at));
+            c->offs.erase(c->offs.begin() + i);
+        } else
+            i++;
+    }
+    while (c->looping && !c->steps.empty()) {
+        const SynthStep &st = c->steps[c->nextStep];
+        long long t = c->loopStart + c->cycle * c->lengthSamples + (long long)(st.at * kRate);
+        if (t >= end) break;
+        long long at = t - g_now;
+        cs_note_at(c->h, (unsigned char)st.key, st.velocity, (unsigned)(at < 0 ? 0 : at));
+        long long off = t + (long long)(st.gate * kRate);
+        if (off < end) {
+            cs_note_at(c->h, (unsigned char)st.key, 0, (unsigned)(off - g_now < 0 ? 0 : off - g_now));
+        } else {
+            c->offs.push_back({off, st.key});
+        }
+        if (++c->nextStep >= c->steps.size()) {
+            c->nextStep = 0;
+            c->cycle++;
+            if (c->once) c->looping = false;
+        }
+    }
+}
+
 void SynthMixAll(float *acc, int frames)
 {
     if (!g_dll || !g_lockInit || frames > kMaxBlock) return;
     static float l[kMaxBlock], r[kMaxBlock];
     EnterCriticalSection(&g_lock);
     for (auto *c : g_cues) {
-        if (!c->h || cs_idle(c->h)) continue;
+        if (!c->h) continue;
+        if (c->looping || !c->offs.empty()) RunLoop(c, frames);
+        if (cs_idle(c->h)) {
+            c->gl = c->gr = -1;
+            continue;
+        }
         cs_process(c->h, l, r, (size_t)frames);
         float a = (c->pan + 1) * 0.25f * 3.14159265f;
-        // Equal-power pan of the patch's own stereo, normalised so the centre keeps its level.
+        // Equal-power pan of the patch's own stereo, normalised so the centre keeps its level; ramped
+        // across the block from the last block's gains so moving sources do not click.
         float gl = cosf(a) * 1.41421356f * c->volume, gr = sinf(a) * 1.41421356f * c->volume;
+        float gl0 = c->gl < 0 ? gl : c->gl, gr0 = c->gr < 0 ? gr : c->gr;
         for (int i = 0; i < frames; i++) {
-            acc[i * 2] += l[i] * gl;
-            acc[i * 2 + 1] += r[i] * gr;
+            float k = (float)(i + 1) / frames;
+            acc[i * 2] += l[i] * (gl0 + (gl - gl0) * k);
+            acc[i * 2 + 1] += r[i] * (gr0 + (gr - gr0) * k);
         }
+        c->gl = gl;
+        c->gr = gr;
     }
+    g_now += frames;
     LeaveCriticalSection(&g_lock);
 }
 

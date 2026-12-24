@@ -164,6 +164,24 @@ IMemAlloc: 5 Free(void*) (verified: `ret 4`; index 4 is the debug Free with `ret
   Logged to scan.log.
 - Test: sv_cheats 1, ent_fire <aisc> enable / kill, noclip, setpos, setang (inbox "cmd").
 
+## Markers (markers.cpp) and the fields behind them
+- `fields <classname>` in the test inbox writes the data map, with values, of up to three entities
+  to logs\fields.log.
+- prop_button / prop_under_button (CPropButton): m_bLocked, m_flDelayBeforeReset, m_flGoalTime,
+  m_hActivator. func_button (CBaseButton): m_bLocked, m_spawnflags & 1024 = use activates.
+  npc_personality_core: m_bPickupEnabled, m_bHasBeenPickedUp. prop_testchamber_door: m_bIsOpen,
+  m_bIsLocked, m_bIsAnimating. Centre = m_vecAbsOrigin + (m_vecMins + m_vecMaxs) / 2 (brush
+  entities have origin 0).
+- Use: the key bound to +use (Key_LookupBinding) going down in the window proc; the nearest active
+  use target within 120 units and 60 degrees of view counts as used (quiet for the reset delay + 0.5 s).
+  A core counts when it stops being pickable. A door counts when the eye is within 56 units across
+  and 120 up or down of its middle; it stays done for the level.
+- Rhythms run on the mixer thread to the sample (SynthLoop, cs_note_at): beat F4 F5 F4 F5 every
+  0.5 s; door C5 at 0 and 0.16 s every second. Dialogue (a non-sfx caption, for its duration) halves them.
+- The chamber sign is the vgui_screen named ...info_panel (panel sp_progress_sign). All 44 start
+  SetInactive at map spawn and a trigger activates them: m_fScreenFlags & 1 (VGUI_SCREEN_ACTIVE).
+  The sign is read when it turns on.
+
 ## Keyboard looking
 - CInput::AdjustPitch applies +lookup/+lookdown only when cl_mouselook is 0, and cl_mouselook 0 also
   snaps pitch to 0 for the mouse, so in normal play the default UPARROW/DOWNARROW binds do nothing
