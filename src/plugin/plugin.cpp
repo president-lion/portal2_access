@@ -205,6 +205,8 @@ void PollInbox()
             ClientCmd(line.c_str() + 4);
         else if (line.rfind("fields ", 0) == 0)
             EntDumpFields(line.c_str() + 7);
+        else if (line == "spots")
+            SonarDumpSpots();
         else if (line.rfind("mark ", 0) == 0)
             LogTo("speech.log", line.c_str());
         else if (line == "quit")

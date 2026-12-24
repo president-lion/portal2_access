@@ -8,6 +8,7 @@
 #include "trace.h"
 #include <math.h>
 #include <stdio.h>
+#include <vector>
 
 namespace p2a {
 
@@ -131,6 +132,43 @@ void SonarTick()
         LogTo("nav.log", line);
     }
     if (hit) g_lastPortalable = portalable;
+}
+
+void SonarDumpSpots()
+{
+    Vec3 eye;
+    if (!EntPlayerEye(eye) || !TraceReady()) return;
+    struct Cell {
+        int n;
+        float x, y, z, nx, ny, nz;
+    };
+    std::vector<Cell> cells;
+    for (float p = -86; p <= 86; p += 2) {
+        for (float y = 0; y < 360; y += 2) {
+            float cp = cosf(p / deg), sp = sinf(p / deg);
+            Vec3 end = {eye.x + cp * cosf(y / deg) * kRange, eye.y + cp * sinf(y / deg) * kRange, eye.z + sp * kRange};
+            TraceHit h;
+            if (!TraceLine(eye, end, kMaskShotPortal, nullptr, h) || h.fraction >= 1) continue;
+            if (h.entity != EntAt(0) || (h.surfaceFlags & 0x24) || (h.contents & 0x2)) continue;
+            bool merged = false;
+            for (auto &c : cells) {
+                float dx = c.x / c.n - h.end.x, dy = c.y / c.n - h.end.y, dz = c.z / c.n - h.end.z;
+                if (dx * dx + dy * dy + dz * dz < 64 * 64 && c.nx * h.normal.x + c.ny * h.normal.y + c.nz * h.normal.z > 0.9f) {
+                    c.n++, c.x += h.end.x, c.y += h.end.y, c.z += h.end.z;
+                    merged = true;
+                    break;
+                }
+            }
+            if (!merged) cells.push_back({1, h.end.x, h.end.y, h.end.z, h.normal.x, h.normal.y, h.normal.z});
+        }
+    }
+    char line[160];
+    _snprintf_s(line, _TRUNCATE, "spots from %.0f %.0f %.0f: %d groups", eye.x, eye.y, eye.z, (int)cells.size());
+    LogTo("spots.log", line);
+    for (auto &c : cells) {
+        _snprintf_s(line, _TRUNCATE, "  %4d hits at %.0f %.0f %.0f normal %.2f %.2f %.2f", c.n, c.x / c.n, c.y / c.n, c.z / c.n, c.nx, c.ny, c.nz);
+        LogTo("spots.log", line);
+    }
 }
 
 } // namespace p2a

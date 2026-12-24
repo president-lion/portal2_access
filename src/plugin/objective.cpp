@@ -444,11 +444,213 @@ bool WayActive(Objective &o)
     return true;
 }
 
+// ---- Tutorial maps: the first portal gun chambers, where the pad also shows where to put a portal.
+// Mike asked for this for the first few gun maps only; later maps give no portal spots.
+const char *const kTutorialMaps[] = {"sp_a1_intro3", "sp_a1_intro4", "sp_a1_intro5", "sp_a1_intro6"};
+struct Tutorial {
+    bool searched = false, on = false;
+    std::vector<std::pair<int, void *>> helpers, portals;
+    double lastSweep = -10;
+    bool haveSpot = false;
+    Vec3 spot = {0, 0, 0};
+} g_tut;
+
+bool IsTutorialMap()
+{
+    for (auto m : kTutorialMaps)
+        if (_stricmp(g_map, m) == 0) return true;
+    return false;
+}
+
+void FindTutorial()
+{
+    g_tut.searched = true;
+    g_tut.on = IsTutorialMap();
+    if (!g_tut.on) return;
+    for (int i = 0; i < EntsCount(); i++) {
+        void *e = EntAt(i);
+        if (!e) continue;
+        if (!strcmp(EntClass(e), "info_placement_helper")) g_tut.helpers.push_back({i, e});
+    }
+    char line[96];
+    _snprintf_s(line, _TRUNCATE, "objective: tutorial map, %d placement helpers", (int)g_tut.helpers.size());
+    LogTo("scan.log", line);
+}
+
+void TutPortals()
+{
+    g_tut.portals.clear();
+    for (int i = 0; i < EntsCount(); i++) {
+        void *e = EntAt(i);
+        if (e && !strcmp(EntClass(e), "prop_portal")) g_tut.portals.push_back({i, e});
+    }
+}
+
+bool PortalOpen(void *p)
+{
+    bool a = false;
+    return EntRead(p, "m_bActivated", a) && a;
+}
+
+bool FiredByPlayer(void *p)
+{
+    uint32_t h = 0xFFFFFFFF;
+    return EntRead(p, "m_hFiredByPlayer", h) && EntFromHandle(h) == EntAt(1);
+}
+
+// Walk into it from where you stand: a wall portal you fit through from the floor in front of it,
+// or a floor portal at or below you, with nothing solid in the way and floor all along the path
+// (stepping or dropping down is fine, climbing more than a step is not). `minUp`/`maxUp`: how high
+// the middle of a wall portal may sit above the floor in front of it.
+bool WalkIn(const Vec3 &feet, const Vec3 &centre, const Vec3 &normal, float range, float minUp = 16, float maxUp = 90)
+{
+    float dx = centre.x - feet.x, dy = centre.y - feet.y;
+    if (dx * dx + dy * dy > range * range) return false;
+    bool floorPortal = normal.z > 0.7f;
+    if (!floorPortal && fabsf(normal.z) >= 0.5f) return false;
+    if (floorPortal && centre.z - feet.z > 8) return false;
+    Vec3 to = floorPortal ? centre : Vec3{centre.x + normal.x * 40, centre.y + normal.y * 40, centre.z};
+    float fx = to.x - feet.x, fy = to.y - feet.y, len = sqrtf(fx * fx + fy * fy);
+    int steps = (int)(len / 24) + 1;
+    float floorZ = feet.z;
+    for (int i = 1; i <= steps; i++) {
+        float k = (float)i / steps;
+        Vec3 a = {feet.x + fx * k, feet.y + fy * k, floorZ + 40}, b = {a.x, a.y, floorZ - 300};
+        TraceHit g;
+        if (!TraceLine(a, b, kMaskPlayerSolid, nullptr, g)) return true;
+        if (g.fraction >= 1 || g.startSolid) return false; // a pit, or a wall in the way
+        float z = g.end.z;
+        if (z > floorZ + 18) return false; // a climb
+        floorZ = z;
+    }
+    if (floorPortal) return true;
+    float up = centre.z - floorZ;
+    return up >= minUp && up <= maxUp;
+}
+
+Vec3 PortalNormal(void *p)
+{
+    Vec3 a = {0, 0, 0};
+    EntRead(p, "m_angAbsRotation", a);
+    float cp = cosf(a.x / kDegrees);
+    return {cp * cosf(a.y / kDegrees), cp * sinf(a.y / kDegrees), -sinf(a.x / kDegrees)};
+}
+
+// The nearest wall you could walk into a portal on: a sweep around and a little below eye level for
+// portalable wall hits at walking height that you can reach.
+bool SweepWalkSpot(const Vec3 &eye, const Vec3 &feet, Vec3 &out)
+{
+    bool found = false;
+    float best = 1e30f;
+    for (float p = -15; p <= 40; p += 2.5f) {
+        for (float y = 0; y < 360; y += 5) {
+            float cp = cosf(-p / kDegrees), sp = sinf(-p / kDegrees);
+            Vec3 end = {eye.x + cp * cosf(y / kDegrees) * 1500, eye.y + cp * sinf(y / kDegrees) * 1500, eye.z + sp * 1500};
+            TraceHit h;
+            if (!TraceLine(eye, end, kMaskShotPortal, nullptr, h) || h.fraction >= 1) continue;
+            if (h.entity != EntAt(0) || (h.surfaceFlags & 0x24) || (h.contents & 0x2)) continue;
+            if (fabsf(h.normal.z) > 0.5f) continue;
+            // A portal is about 112 units tall: its middle sits at least 56 above the floor there.
+            Vec3 c = {h.end.x, h.end.y, h.end.z};
+            // The portal centres on the hit: aim for one you fit through standing.
+            if (!WalkIn(feet, c, h.normal, 1200, 45, 75)) continue;
+            float dx = c.x - feet.x, dy = c.y - feet.y, d = dx * dx + dy * dy;
+            if (d < best) {
+                best = d;
+                out = c;
+                found = true;
+            }
+        }
+    }
+    return found;
+}
+
+bool TutorialActive(Objective &o)
+{
+    if (!g_tut.searched) FindTutorial();
+    if (!g_tut.on) return false;
+    Vec3 eye, feet;
+    void *player = EntAt(1);
+    if (!player || !EntPlayerEye(eye) || !EntOrigin(player, feet)) return false;
+    uint32_t wh = 0xFFFFFFFF;
+    void *gun = EntRead(player, "m_hActiveWeapon", wh) ? EntFromHandle(wh) : nullptr;
+    if (!gun || strcmp(EntClass(gun), "weapon_portalgun") != 0) return false;
+    TutPortals();
+    // 1. A spot the map marks for a portal, with no portal of yours on it yet, in this area.
+    for (auto &hp : g_tut.helpers) {
+        if (EntAt(hp.first) != hp.second) continue;
+        Vec3 c;
+        if (!EntOrigin(hp.second, c)) continue;
+        bool taken = false;
+        for (auto &p : g_tut.portals) {
+            Vec3 pc;
+            if (EntAt(p.first) != p.second || !PortalOpen(p.second) || !FiredByPlayer(p.second) || !EntOrigin(p.second, pc)) continue;
+            float dx = pc.x - c.x, dy = pc.y - c.y, dz = pc.z - c.z;
+            if (dx * dx + dy * dy + dz * dz < 80 * 80) taken = true;
+        }
+        float dx = c.x - eye.x, dy = c.y - eye.y, dz = c.z - eye.z;
+        if (taken || !Heard(hp.second, eye, c, sqrtf(dx * dx + dy * dy + dz * dz), kMaskVisible)) continue;
+        o.cond = hp.second;
+        o.slot = hp.first;
+        o.target = nullptr;
+        o.at = c;
+        o.proximity = 60;
+        o.fov = 360;
+        o.what = "where to put a portal";
+        return true;
+    }
+    // 2. A fixed orange portal open but out of your reach, and a gun that fires blue only.
+    bool canOrange = false;
+    EntRead(gun, "m_bCanFirePortal2", canOrange);
+    if (canOrange) return false;
+    bool orangeAway = false;
+    for (auto &p : g_tut.portals) {
+        bool orange = false;
+        EntRead(p.second, "m_bIsPortal2", orange);
+        if (EntAt(p.first) != p.second || !orange || !PortalOpen(p.second) || FiredByPlayer(p.second)) continue;
+        Vec3 c;
+        if (!EntOrigin(p.second, c)) continue;
+        if (!WalkIn(feet, c, PortalNormal(p.second), 400)) orangeAway = true;
+    }
+    if (!orangeAway) return false;
+    // Your blue on a wall you can walk into: go in.
+    for (auto &p : g_tut.portals) {
+        bool orange = true;
+        EntRead(p.second, "m_bIsPortal2", orange);
+        Vec3 c;
+        if (EntAt(p.first) != p.second || orange || !PortalOpen(p.second) || !FiredByPlayer(p.second) || !EntOrigin(p.second, c)) continue;
+        if (!WalkIn(feet, c, PortalNormal(p.second), 1200)) continue;
+        o.cond = p.second;
+        o.slot = p.first;
+        o.target = nullptr;
+        o.at = c;
+        o.proximity = 40;
+        o.fov = 360;
+        o.what = "your blue portal: walk in, and stop once through";
+        return true;
+    }
+    double t = Now();
+    if (t - g_tut.lastSweep > 0.5) {
+        g_tut.lastSweep = t;
+        g_tut.haveSpot = SweepWalkSpot(eye, feet, g_tut.spot);
+    }
+    if (!g_tut.haveSpot) return false;
+    o.cond = &g_tut;
+    o.slot = -2;
+    o.target = nullptr;
+    o.at = g_tut.spot;
+    o.proximity = 60;
+    o.fov = 360;
+    o.what = "where to put your blue portal";
+    return true;
+}
+
 bool StoryGoalActive(Objective &o);
 
 bool GoalActive(Objective &o)
 {
     if (StoryGoalActive(o)) return true;
+    if (TutorialActive(o)) return true;
     if (ElevatorActive(o)) return true;
     return WayActive(o);
 }
@@ -477,6 +679,7 @@ void ObjectiveSetMap(const char *map)
     g_goals.clear();
     g_elev = Elevator();
     g_way = Way();
+    g_tut = Tutorial();
 }
 
 void ObjectiveInit()
@@ -517,7 +720,7 @@ void ObjectiveTick()
         ResolvedOff();
     }
     // The condition followed is gone from its slot: the game removed it because it was met.
-    if (g_current && EntAt(g_currentSlot) != g_current) {
+    if (g_current && g_currentSlot >= 0 && EntAt(g_currentSlot) != g_current) {
         g_current = nullptr;
         g_currentSlot = -1;
         Resolve(t);

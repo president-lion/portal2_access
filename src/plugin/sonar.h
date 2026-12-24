@@ -10,5 +10,7 @@ void SonarInit();
 void SonarTick();
 bool SonarKey(int vk); // true when the key started or stopped a scan
 void SonarStop();
+// Test aid: every portalable spot in sight from the eye (a dense sweep), grouped, to logs\spots.log.
+void SonarDumpSpots();
 
 } // namespace p2a

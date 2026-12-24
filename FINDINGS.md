@@ -172,6 +172,13 @@ IMemAlloc: 5 Free(void*) (verified: `ret 4`; index 4 is the debug Free with `ret
   at csurface_t+6. Checked on sp_a1_intro4 by firing the gun along scan directions: plain gave no
   portal, portalable gave one. F is bound to +mouse_menu by default (co-op only); the mod reads the
   key, the bind still runs.
+- Tutorial portal spots (objective.cpp TutorialActive, maps sp_a1_intro3..6): info_placement_helper
+  origins while no player portal sits within 80; else a fixed open orange portal you cannot walk
+  into + gun without m_bCanFirePortal2 -> nearest portalable wall (sweep from the eye, pitch -15..40)
+  whose hit is 45..75 above the floor in front of it, reached by a floor walk (steps of 24, drops
+  fine, climbs over 18 not). sp_a1_intro3: the pit floor is about 113 below the gun platform; the
+  fixed orange (portal_orange_2) opens onto a ledge at -256; walking on after coming out drops you
+  back in. Test aid: inbox "spots" logs every portalable spot in sight to logs\spots.log.
 - Portal shots (portalshot.cpp): a rising IN_ATTACK (1) / IN_ATTACK2 (2048) in player m_nButtons
   with weapon_portalgun m_bCanFirePortal1/2; the gun places the portal in the same frame as the
   shot, so compare against the previous tick's snapshot. Player portals: prop_portal with

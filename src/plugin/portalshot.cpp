@@ -10,6 +10,7 @@
 #include <math.h>
 #include <stdio.h>
 #include <string.h>
+#include <string>
 #include <vector>
 
 namespace p2a {
@@ -113,7 +114,9 @@ void Report(int colour)
     else
         _snprintf_s(line, _TRUNCATE, "%s portal: %s, %.0f metres %s.", name, Surface(now.e), metres, dir);
     Speak(line);
-    LogTo("scan.log", line);
+    char where[96];
+    _snprintf_s(where, _TRUNCATE, " (at %.0f %.0f %.0f)", now.at.x, now.at.y, now.at.z);
+    LogTo("scan.log", (std::string(line) + where).c_str());
 }
 
 } // namespace

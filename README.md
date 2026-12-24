@@ -87,6 +87,11 @@ height being scanned. It is louder the nearer the surface, softer behind you, an
 relative to the way you faced when you pressed F. F again stops it. Its volume and speed (8 seconds
 a turn at 0 %, 1.5 seconds at 100 %) are in Ctrl+M.
 
+In the first portal gun chambers (sp_a1_intro3 to sp_a1_intro6), which act as a tutorial, the pad
+also shows where a portal goes: a spot the map marks for one, or, when a fixed orange portal is out of
+reach and your gun fires only blue, the nearest wall at walking height you can get to; once your blue
+is there, the pad points at it to walk in. Later chambers give no portal spots.
+
 Each portal gun shot is reported: "Blue portal: wall, 5 metres ahead" (floor, ceiling or wall, with
 the height when it is well above or below you), or a dull thud and "No portal there" when the surface
 would not take a portal.
