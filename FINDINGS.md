@@ -173,6 +173,10 @@ IMemAlloc: 5 Free(void*) (verified: `ret 4`; index 4 is the debug Free with `ret
 - Portal facing: m_angAbsRotation; forward z > 0.7 is a floor portal, |z| < 0.5 a wall portal.
 - Portal reachable (things.cpp): m_hLinkedPortal's m_bActivated, and a MASK_PLAYERSOLID line from
   the eye that reaches the portal (or stops within 40 units of it). Cube pickup: m_bPickupDisabled.
+- Way on (objective.cpp WayActive): doors = all prop_testchamber_door, passed when the feet come
+  within 56 flat and 120 up/down of the centre; in sight = Heard() with MASK_SOLID. Portal gun =
+  prop_dynamic whose m_ModelName contains prop_portalgun, while player m_hActiveWeapon is empty.
+  Doors in sight beat the gun (sp_a1_intro3 shows the gun through the floor from door_0).
 - Exit door goal: the prop_testchamber_door nearest the elevator teleport (within 1500), pointed at
   while the opener trigger exists and the player is within 1500 flat and 600 up/down of it.
 - Exit elevator (objective.cpp): trigger_teleport "*elevator_1_player_teleport" (37 sp maps); the

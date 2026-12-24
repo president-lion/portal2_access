@@ -71,8 +71,10 @@ one the last two seconds, or right next to you): walls, glass and grates all cut
 next room, and whatever is on the far side of a portal, stays quiet until you go there. Portals
 themselves are still heard through glass, muffled.
 
-When nothing else is the objective, the pad points at the chamber's exit door once you are in that
-part of the map, then at the exit elevator once you pass the exit grill; stepping in resolves it.
+When nothing else is the objective, the pad points the way on, in any map: the nearest chamber
+door in sight that you have not been through yet; when no door is in sight, the portal gun if you
+have no gun yet; else the chamber's exit door once you are in its part of the map. After the exit
+grill it points at the exit elevator; stepping in resolves it.
 
 Walking into a wall plays a kick from the wall's side, and again every 0.7 seconds while you keep
 pushing.

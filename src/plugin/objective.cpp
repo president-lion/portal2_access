@@ -5,6 +5,8 @@
 #include "nav.h"
 #include "settings.h"
 #include "spatial.h"
+#include "trace.h"
+#include <unordered_set>
 #include "synth.h"
 #include <math.h>
 #include <stdio.h>
@@ -316,13 +318,137 @@ bool ExitDoorActive(Objective &o)
     return true;
 }
 
+// The way on, for any map: the portal gun while you have no gun, else the nearest chamber door you
+// have not been through that you can see from here (or, failing one, the exit door when near).
+struct Way {
+    bool searched = false;
+    int gunSlot = -1;
+    void *gun = nullptr;
+    std::vector<std::pair<int, void *>> doors;
+    std::unordered_set<void *> passed;
+    double lastPass = 0;
+} g_way;
+
+void FindWay()
+{
+    g_way.searched = true;
+    Vec3 eye;
+    bool haveEye = EntPlayerEye(eye);
+    for (int i = 0; i < EntsCount(); i++) {
+        void *e = EntAt(i);
+        if (!e) continue;
+        const char *c = EntClass(e);
+        const char *model = nullptr;
+        if (!strcmp(c, "prop_testchamber_door")) {
+            g_way.doors.push_back({i, e});
+            // A door you start next to (the one you came in by) counts as passed.
+            Vec3 d;
+            if (haveEye && EntCentre(e, d) && (d.x - eye.x) * (d.x - eye.x) + (d.y - eye.y) * (d.y - eye.y) < 120 * 120)
+                g_way.passed.insert(e);
+        } else if (!strcmp(c, "prop_dynamic") && EntRead(e, "m_ModelName", model) && model && Contains(model, "prop_portalgun")) {
+            g_way.gunSlot = i;
+            g_way.gun = e;
+        }
+    }
+    char line[128];
+    _snprintf_s(line, _TRUNCATE, "objective: way on: %d doors, portal gun %s", (int)g_way.doors.size(), g_way.gun ? "found" : "none");
+    LogTo("scan.log", line);
+}
+
+bool HasGun()
+{
+    void *p = EntAt(1);
+    uint32_t h = 0xFFFFFFFF;
+    return p && EntRead(p, "m_hActiveWeapon", h) && EntFromHandle(h) != nullptr;
+}
+
+bool DoorInSight(const Vec3 &eye, const Vec3 &feet)
+{
+    for (auto &d : g_way.doors) {
+        if (EntAt(d.first) != d.second || g_way.passed.count(d.second)) continue;
+        Vec3 c;
+        if (!EntCentre(d.second, c)) continue;
+        float dx = c.x - eye.x, dy = c.y - eye.y, dz = c.z - eye.z;
+        float fx = c.x - feet.x, fy = c.y - feet.y;
+        if (fx * fx + fy * fy < 56 * 56 && fabsf(c.z - feet.z) < 120) continue; // being walked through
+        if (Heard(d.second, eye, c, sqrtf(dx * dx + dy * dy + dz * dz), kMaskSolid)) return true;
+    }
+    return false;
+}
+
+bool WayActive(Objective &o)
+{
+    if (!g_way.searched) FindWay();
+    Vec3 eye, feet;
+    if (!EntPlayerEye(eye) || !EntOrigin(EntAt(1), feet)) return false;
+    bool wantGun = g_way.gun && EntAt(g_way.gunSlot) == g_way.gun && !HasGun();
+    if (wantGun) {
+        Vec3 c;
+        float gd = 0;
+        if (EntCentre(g_way.gun, c)) {
+            float dx = c.x - eye.x, dy = c.y - eye.y, dz = c.z - eye.z;
+            gd = sqrtf(dx * dx + dy * dy + dz * dz);
+        }
+        if (gd > 0 && Heard(g_way.gun, eye, c, gd, kMaskSolid) && !DoorInSight(eye, feet)) {
+            o.cond = g_way.gun;
+            o.slot = g_way.gunSlot;
+            o.target = nullptr;
+            o.at = c;
+            o.proximity = 60;
+            o.fov = 360;
+            return true;
+        }
+    }
+    const std::pair<int, void *> *best = nullptr;
+    float bestD = 1e30f;
+    Vec3 bestAt = {};
+    for (auto &d : g_way.doors) {
+        if (EntAt(d.first) != d.second || g_way.passed.count(d.second)) continue;
+        Vec3 c;
+        if (!EntCentre(d.second, c)) continue;
+        float dx = c.x - feet.x, dy = c.y - feet.y, dz = c.z - feet.z;
+        if (dx * dx + dy * dy < 56 * 56 && fabsf(dz) < 120) { // walked through it
+            g_way.passed.insert(d.second);
+            LogTo("scan.log", "objective: way on: door passed");
+            continue;
+        }
+        float dist = sqrtf(dx * dx + dy * dy + dz * dz);
+        if (dist < bestD && Heard(d.second, eye, c, dist, kMaskSolid)) {
+            best = &d;
+            bestD = dist;
+            bestAt = c;
+        }
+    }
+    double now = Now();
+    if (best) g_way.lastPass = now;
+    // Just through a door and the next not yet in sight: wait a moment before pointing further.
+    if (!best && now - g_way.lastPass < 2.0) return false;
+    if (!best && wantGun && EntCentre(g_way.gun, bestAt)) { // no door in sight: still the gun
+        o.cond = g_way.gun;
+        o.slot = g_way.gunSlot;
+        o.target = nullptr;
+        o.at = bestAt;
+        o.proximity = 60;
+        o.fov = 360;
+        return true;
+    }
+    if (!best) return ExitDoorActive(o);
+    o.cond = best->second;
+    o.slot = best->first;
+    o.target = nullptr;
+    o.at = bestAt;
+    o.proximity = 60;
+    o.fov = 360;
+    return true;
+}
+
 bool StoryGoalActive(Objective &o);
 
 bool GoalActive(Objective &o)
 {
     if (StoryGoalActive(o)) return true;
     if (ElevatorActive(o)) return true;
-    return ExitDoorActive(o);
+    return WayActive(o);
 }
 
 bool StoryGoalActive(Objective &o)
@@ -347,6 +473,7 @@ void ObjectiveSetMap(const char *map)
     strncpy_s(g_map, map ? map : "", _TRUNCATE);
     g_goals.clear();
     g_elev = Elevator();
+    g_way = Way();
 }
 
 void ObjectiveInit()
