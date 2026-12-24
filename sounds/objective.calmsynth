@@ -171,7 +171,7 @@
         "decay halfway": 0.5,
         "gate": 1.0,
         "hold": 0.0,
-        "release": 1.7999999523162842,
+        "release": 0.800000011920929,
         "release halfway": 0.5,
         "sustain": 1.0
       }
@@ -197,7 +197,7 @@
       "rests": {
         "buildup": 1.0,
         "damping": 8000.0,
-        "decay": 4.0,
+        "decay": 2.200000047683716,
         "diffusion": 1.0,
         "low damping": 300.0,
         "mix": 0.4000000059604645,

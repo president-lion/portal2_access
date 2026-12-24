@@ -15,6 +15,7 @@ namespace p2a {
 namespace {
 
 SynthCue *g_pad = nullptr;
+SynthCue *g_bell = nullptr; // struck with the resolved chord
 
 // The chord, lowest first, and how near (0 far, 1 there) each note comes in. A note leaves a little
 // below where it came in, so standing on a threshold does not flicker it.
@@ -45,13 +46,20 @@ void Scan()
 // F major spread over two octaves (F3 A3 C4 F4 A4 C5), held a moment, then let go.
 const int kResolved[] = {53, 57, 60, 65, 69, 72};
 const int kResolvedCount = 6;
-const double kResolveHold = 2.5;
+const double kResolveHold = 1.8;
+const int kBellKeys[] = {65, 69, 72, 77, 81, 84}; // F4 A4 C5 F5 A5 C6, an octave over the pad
+const double kStrum = 0.07;                        // seconds between bell notes, rising
+int g_bellNext = 0;
+double g_resolveStart = 0;
+float g_lastPan = 0;
 double g_resolveUntil = 0;
 int g_currentSlot = -1;
 
 void ResolvedOff()
 {
     for (int i = 0; i < kResolvedCount; i++) SynthNoteOff(g_pad, kResolved[i]);
+    for (int i = 0; i < kResolvedCount; i++) SynthNoteOff(g_bell, kBellKeys[i]);
+    g_bellNext = kResolvedCount;
     g_resolveUntil = 0;
 }
 
@@ -83,6 +91,9 @@ void Resolve(double t)
         if (!sounding[kResolved[j]]) SynthNoteOn(g_pad, kResolved[j], 0.75f);
     SynthMacro(g_pad, 0, 1.0f);
     g_resolveUntil = t + kResolveHold;
+    g_resolveStart = t;
+    g_bellNext = 0;
+    SynthLevel(g_bell, settings.objectiveVolume / 100.0f, g_lastPan);
     LogTo("scan.log", "objective: done, resolving");
 }
 
@@ -122,7 +133,11 @@ bool Active(int slot, Objective &o)
 
 } // namespace
 
-void ObjectiveInit() { g_pad = SynthLoad("objective"); }
+void ObjectiveInit()
+{
+    g_pad = SynthLoad("objective");
+    g_bell = SynthLoad("bell");
+}
 
 void ObjectiveLevelStart()
 {
@@ -151,6 +166,8 @@ void ObjectiveTick()
         return;
     }
     if (g_resolveUntil) {
+        while (g_bellNext < kResolvedCount && t >= g_resolveStart + g_bellNext * kStrum)
+            SynthNoteOn(g_bell, kBellKeys[g_bellNext++], 0.8f);
         if (t < g_resolveUntil) return;
         ResolvedOff();
     }
@@ -210,6 +227,7 @@ void ObjectiveTick()
     float rel = (atan2f(dy, dx) * kDegrees - yaw) / kDegrees;
     float pan = flat > 1 ? -sinf(rel) : 0;
     SynthLevel(g_pad, settings.objectiveVolume / 100.0f, pan);
+    g_lastPan = pan;
     SynthMacro(g_pad, 0, closeness);
     for (int i = 0; i < kLayers; i++) {
         if (!g_on[i] && closeness >= kIn[i]) {

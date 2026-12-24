@@ -27,6 +27,12 @@ bool g_lookOn = false;
 float g_lastPitch = 0;
 double g_lastPitchMove = 0;
 double g_turnNoteOffAt = 0;
+// Keyboard looking: the keys bound to +lookup and +lookdown, re-read every few seconds.
+int g_lookUpVk = VK_UP, g_lookDownVk = VK_DOWN;
+double g_lastBindCheck = -10;
+bool g_heldUp = false, g_heldDown = false;
+double g_lastKeyLook = 0;
+const float kKeyLookSpeed = 90.0f; // degrees a second
 float g_lastYaw = 0;
 bool g_haveYaw = false;
 double g_lastBlip = 0;
@@ -137,9 +143,16 @@ void NavLevelStart()
 
 void NavLevelEnd() { g_inLevel = false; }
 
+static void CheckLookBinds(double t);
+static void KeyLook(double t);
+
 void NavTick()
 {
+    double now = Now();
+    CheckLookBinds(now);
     if (!g_inLevel || GameUIVisible()) {
+        g_heldUp = g_heldDown = false;
+        g_lastKeyLook = now;
         g_haveYaw = false;
         if (g_lookOn) {
             SynthNoteOff(g_lookCue, kLookKey);
@@ -147,9 +160,10 @@ void NavTick()
         }
         return;
     }
+    KeyLook(now);
     float pitch, yaw;
     if (!GetAngles(pitch, yaw)) return;
-    double t = Now();
+    double t = now;
     if (g_turnNoteOffAt && t >= g_turnNoteOffAt) {
         SynthNoteOff(g_turnCue, kTurnKey);
         g_turnNoteOffAt = 0;
@@ -212,6 +226,72 @@ void NavSayFacing()
 }
 
 bool NavGetAngles(float &pitch, float &yaw) { return GetAngles(pitch, yaw); }
+
+// A Source key name ("UPARROW", "KP_8", "W") as a virtual key; 0 when unknown.
+static int KeyNameToVk(const char *n)
+{
+    if (!n || !*n) return 0;
+    if (!n[1]) {
+        char ch = n[0];
+        if (ch >= 'a' && ch <= 'z') ch -= 32;
+        if ((ch >= 'A' && ch <= 'Z') || (ch >= '0' && ch <= '9')) return ch;
+    }
+    static const struct {
+        const char *name;
+        int vk;
+    } names[] = {{"UPARROW", VK_UP},     {"DOWNARROW", VK_DOWN}, {"LEFTARROW", VK_LEFT}, {"RIGHTARROW", VK_RIGHT},
+                 {"PGUP", VK_PRIOR},     {"PGDN", VK_NEXT},      {"HOME", VK_HOME},      {"END", VK_END},
+                 {"INS", VK_INSERT},     {"DEL", VK_DELETE},     {"KP_8", VK_NUMPAD8},   {"KP_2", VK_NUMPAD2},
+                 {"KP_UPARROW", VK_NUMPAD8}, {"KP_DOWNARROW", VK_NUMPAD2}, {"KP_PGUP", VK_NUMPAD9},
+                 {"KP_PGDN", VK_NUMPAD3}, {"KP_HOME", VK_NUMPAD7}, {"KP_END", VK_NUMPAD1}, {"KP_5", VK_NUMPAD5},
+                 {"KP_INS", VK_NUMPAD0}, {"KP_DEL", VK_DECIMAL}, {"SEMICOLON", VK_OEM_1}, {"[", VK_OEM_4},
+                 {"]", VK_OEM_6},        {"'", VK_OEM_7},        {",", VK_OEM_COMMA},    {".", VK_OEM_PERIOD},
+                 {"/", VK_OEM_2},        {"-", VK_OEM_MINUS},    {"=", VK_OEM_PLUS}};
+    for (auto &e : names)
+        if (_stricmp(n, e.name) == 0) return e.vk;
+    return 0;
+}
+
+static void CheckLookBinds(double t)
+{
+    if (t - g_lastBindCheck < 3.0 || !g.engineClient) return;
+    g_lastBindCheck = t;
+    const char *up = vcall<const char *, const char *>(g.engineClient, vt::EngineClient_KeyLookupBinding, "+lookup");
+    const char *down = vcall<const char *, const char *>(g.engineClient, vt::EngineClient_KeyLookupBinding, "+lookdown");
+    int u = KeyNameToVk(up), d = KeyNameToVk(down);
+    if (u != g_lookUpVk || d != g_lookDownVk) {
+        char line[128];
+        _snprintf_s(line, _TRUNCATE, "look keys: +lookup %s (vk %d), +lookdown %s (vk %d)", up ? up : "none", u,
+                    down ? down : "none", d);
+        LogTo("nav.log", line);
+    }
+    g_lookUpVk = u;
+    g_lookDownVk = d;
+}
+
+void NavLookKey(int vk, bool down, bool modifiers)
+{
+    if (vk == 0) {
+        g_heldUp = g_heldDown = false; // focus lost
+        return;
+    }
+    if (down && modifiers) return;
+    if (vk == g_lookUpVk) g_heldUp = down;
+    if (vk == g_lookDownVk) g_heldDown = down;
+}
+
+static void KeyLook(double t)
+{
+    double dt = t - g_lastKeyLook;
+    g_lastKeyLook = t;
+    if (!(g_heldUp ^ g_heldDown) || ConsoleVisible()) return;
+    if (dt > 0.05) dt = 0.05;
+    float pitch, yaw;
+    if (!GetAngles(pitch, yaw)) return;
+    float p = pitch + (g_heldDown ? 1 : -1) * kKeyLookSpeed * (float)dt;
+    p = p < -89 ? -89 : p > 89 ? 89 : p;
+    if (p != pitch) NavSetAngles(p, yaw);
+}
 bool NavInLevel() { return g_inLevel; }
 
 void NavSetAngles(float pitch, float yaw)

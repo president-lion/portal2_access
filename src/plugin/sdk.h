@@ -78,6 +78,7 @@ constexpr int EngineClient_Con_IsVisible = 11;
 // call Cbuf_AddText (+0Fh); ...; call Cbuf_Execute. Read from the running game.
 constexpr int EngineClient_GetViewAngles = 18; // (QAngle&) (SAR)
 constexpr int EngineClient_SetViewAngles = 19;
+constexpr int EngineClient_KeyLookupBinding = 21; // (const char *binding) -> key name, e.g. "UPARROW"
 constexpr int EngineClient_ExecuteClientCmd = 104;
 constexpr int EngineClient_IsActiveApp = 187;
 // IKeyValuesSystem (vstdlib KeyValuesSystem())

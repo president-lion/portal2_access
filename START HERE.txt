@@ -13,10 +13,11 @@ PORTAL 2 ACCESS - START HERE
    north is on your left, so the blip is on the left) and goes up in pitch facing north, down facing
    south. Shift+Up and Shift+Down look up or down in 45 degree steps: level, up 45, straight up.
    F1 says which way you face and how far up or down you look.
+   Holding the look up or look down key (Up and Down arrows by default) turns the view smoothly.
    While you look up or down, a tone plays: higher the further up you look, lower looking down.
    When the game wants you to stand somewhere or look at something, a pad plays from that
    direction. It gets brighter and fuller as you get nearer, and resolves into a major chord
-   when you have done it.
+   with a bell when you have done it.
    The sounds are CalmSynth patches in portal2\addons\portal2_access\sounds (turn, look and
    objective .calmsynth), played live. To replace the blip with a recording, put a turn.wav there.
    Turn tone, look tone, objective sound and their volumes are in the Ctrl+M settings.

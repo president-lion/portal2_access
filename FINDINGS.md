@@ -159,9 +159,19 @@ IMemAlloc: 5 Free(void*) (verified: `ret 4`; index 4 is the debug Free with `ret
   required proximity (at least 1000 units) down to it; FOV-only checks use 1 - angle off / 180.
   Macro 1 = closeness (filter); notes F3 C4 G4 Bb4 C5 come in at 0, .25, .5, .72, .92 (.04 hysteresis).
 - Done = the followed condition's slot no longer holds it (a Disable only silences the pad). Then G4
-  and Bb4 are let go, A3 F4 A4 come in over the shared F3 C4 C5, filter fully open, held 2.5 s, released.
+  and Bb4 are let go, A3 F4 A4 come in over the shared F3 C4 C5, filter fully open, and
+  sounds\bell.calmsynth strums F4 A4 C5 F5 A5 C6 70 ms apart; held 1.8 s, released (pad release 0.8 s).
   Logged to scan.log.
 - Test: sv_cheats 1, ent_fire <aisc> enable / kill, noclip, setpos, setang (inbox "cmd").
+
+## Keyboard looking
+- CInput::AdjustPitch applies +lookup/+lookdown only when cl_mouselook is 0, and cl_mouselook 0 also
+  snaps pitch to 0 for the mouse, so in normal play the default UPARROW/DOWNARROW binds do nothing
+  (checked: 0.6 s of +lookup moved pitch 0.001 degrees).
+- The mod asks IVEngineClient::Key_LookupBinding (index 21) for the keys bound to +lookup and
+  +lookdown every 3 s, maps the key name to a virtual key, tracks it in the window proc (key down
+  without modifiers, key up, focus loss) and moves pitch at 90 degrees a second with SetViewAngles.
+  The key still reaches the game.
 
 ## Input
 

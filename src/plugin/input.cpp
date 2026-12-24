@@ -82,8 +82,15 @@ LRESULT CALLBACK Proc(HWND h, UINT m, WPARAM w, LPARAM l)
         bool eat = false;
         __try {
             if (m == WM_KEYDOWN || m == WM_SYSKEYDOWN) {
-                eat = OnKeyDown((int)w, (l & (1 << 30)) != 0);
+                bool repeat = (l & (1 << 30)) != 0;
+                eat = OnKeyDown((int)w, repeat);
+                if (!eat && !repeat && !ModMenuIsOpen())
+                    NavLookKey((int)w, true, Down(VK_SHIFT) || Down(VK_CONTROL) || Down(VK_MENU));
                 g_swallowChar = eat;
+            } else if (m == WM_KEYUP || m == WM_SYSKEYUP) {
+                NavLookKey((int)w, false, false);
+            } else if (m == WM_KILLFOCUS || (m == WM_ACTIVATEAPP && !w)) {
+                NavLookKey(0, false, false);
             } else if (m == WM_CHAR || m == WM_SYSCHAR || m == WM_DEADCHAR) {
                 eat = g_swallowChar || ModMenuIsOpen();
                 g_swallowChar = false;

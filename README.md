@@ -27,6 +27,10 @@ While you turn, a short blip plays every 250 ms. North is the reference: the bli
 is (facing east it is on the left) and is a fifth higher facing north, a fifth lower facing south. The
 mod calls +Y north, as Hammer's top view does.
 
+Portal 2 ignores its own look up and look down keys while mouse look is on, which it always is by
+default, so the mod turns the view itself while the keys bound to them are held (Up and Down
+arrows by default), at 90 degrees a second.
+
 While you look up or down, a tone plays, higher the further up you look: an octave above the middle
 looking straight up, an octave below straight down. It stops a moment after the view settles.
 
@@ -34,10 +38,10 @@ When the game waits for you to stand somewhere or look at something (the paintin
 room, the ceiling and floor checks), a pad plays from that direction. Nearer, its filter opens and
 the chord grows: F, then C, G, B flat and a high C when you are there. Looking-only checks count
 nearer as looking closer to the spot. When the check is done, the pad resolves into F major
-(F A C F A C) and fades.
+(F A C F A C) with a bell strummed up the same chord, and fades.
 
 All three cues are synthesized live by CalmSynth's engine (`cuesynth.dll`), from the patches
-`sounds\turn.calmsynth`, `sounds\look.calmsynth` and `sounds\objective.calmsynth`; edit those with CalmSynth to change the sound. A
+`sounds\turn.calmsynth`, `sounds\look.calmsynth` and `sounds\objective.calmsynth`, `sounds\bell.calmsynth`; edit those with CalmSynth to change the sound. A
 `sounds\turn.wav` replaces the turn blip with a recording. Without cuesynth.dll the turn blip falls
 back to a built-in one and the look tone is silent.
 
