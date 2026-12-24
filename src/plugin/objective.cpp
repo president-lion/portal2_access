@@ -4,6 +4,7 @@
 #include "log.h"
 #include "nav.h"
 #include "settings.h"
+#include "spatial.h"
 #include "synth.h"
 #include <math.h>
 #include <stdio.h>
@@ -211,8 +212,81 @@ void ArmGoals()
     }
 }
 
+// The exit elevator, in every map built from the standard elevator instance: the trigger_once you
+// step into (it closes the doors), found as the one over the ride's trigger_teleport. Armed once the
+// trigger that opens the elevator, at the exit grill, has fired and gone; done when you step in.
+struct Elevator {
+    int slot = -1;
+    void *step = nullptr;
+    int openSlot = -1;
+    void *open = nullptr;
+    bool searched = false, armed = false, logged = false;
+    Vec3 at = {0, 0, 0};
+} g_elev;
+
+bool EndsWith(const char *s, const char *tail)
+{
+    size_t a = strlen(s), b = strlen(tail);
+    return a >= b && _stricmp(s + a - b, tail) == 0;
+}
+
+void FindElevator()
+{
+    g_elev.searched = true;
+    Vec3 tp;
+    bool haveTp = false;
+    for (int i = 0; i < EntsCount() && !haveTp; i++) {
+        void *e = EntAt(i);
+        if (e && !strcmp(EntClass(e), "trigger_teleport") && EndsWith(EntName(e), "elevator_1_player_teleport"))
+            haveTp = EntCentre(e, tp);
+    }
+    if (!haveTp) return;
+    float best = 96;
+    for (int i = 0; i < EntsCount(); i++) {
+        void *e = EntAt(i);
+        if (!e || strcmp(EntClass(e), "trigger_once")) continue;
+        if (EndsWith(EntName(e), "source_elevator_door_open_trigger")) {
+            g_elev.openSlot = i;
+            g_elev.open = e;
+            continue;
+        }
+        Vec3 c;
+        if (!EntCentre(e, c)) continue;
+        float d = sqrtf((c.x - tp.x) * (c.x - tp.x) + (c.y - tp.y) * (c.y - tp.y));
+        if (d < best && fabsf(c.z - tp.z) < 160) {
+            best = d;
+            g_elev.slot = i;
+            g_elev.step = e;
+            g_elev.at = c;
+        }
+    }
+    char line[160];
+    _snprintf_s(line, _TRUNCATE, "objective: elevator %s at %.0f %.0f %.0f, opener %s", g_elev.step ? "found" : "missing",
+                g_elev.at.x, g_elev.at.y, g_elev.at.z, g_elev.open ? "found" : "missing");
+    LogTo("scan.log", line);
+}
+
+bool ElevatorActive(Objective &o)
+{
+    if (!g_elev.searched) FindElevator();
+    if (!g_elev.step || EntAt(g_elev.slot) != g_elev.step) return false;
+    if (!g_elev.armed) {
+        if (g_elev.open && EntAt(g_elev.openSlot) == g_elev.open) return false;
+        g_elev.armed = true;
+        LogTo("scan.log", "objective: elevator armed");
+    }
+    o.cond = g_elev.step;
+    o.slot = g_elev.slot;
+    o.target = nullptr;
+    o.at = g_elev.at;
+    o.proximity = 40;
+    o.fov = 360;
+    return true;
+}
+
 bool GoalActive(Objective &o)
 {
+    if (ElevatorActive(o)) return true;
     for (auto &w : g_goals) {
         if (!w.trigger || EntAt(w.triggerSlot) != w.trigger || !w.armed) continue;
         o.cond = w.trigger;
@@ -232,6 +306,7 @@ void ObjectiveSetMap(const char *map)
 {
     strncpy_s(g_map, map ? map : "", _TRUNCATE);
     g_goals.clear();
+    g_elev = Elevator();
 }
 
 void ObjectiveInit()

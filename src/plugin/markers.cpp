@@ -7,6 +7,7 @@
 #include "objective.h"
 #include "settings.h"
 #include "spatial.h"
+#include "trace.h"
 #include "synth.h"
 #include <math.h>
 #include <stdio.h>
@@ -182,11 +183,11 @@ void Log1(const char *what, const Marker &m, const Where &w)
     LogTo("scan.log", line);
 }
 
-float Level(int setting, float dist, float range)
+float Level(int setting, float dist, float range, float duck = kDuck)
 {
     float v = setting / 100.0f;
     v *= 0.2f + 0.8f * (1 - dist / range);
-    if (DialoguePlaying()) v *= kDuck;
+    if (DialoguePlaying()) v *= duck;
     return v;
 }
 
@@ -335,7 +336,7 @@ void MarkersTick()
             }
         } else {
             if (w.dist <= kUseRange && w.off <= 60) inReach = true;
-            if (w.dist < kInteractRange && (!beat || w.dist < bw.dist)) {
+            if (w.dist < kInteractRange && Heard(m.e, eye, at, w.dist) && (!beat || w.dist < bw.dist)) {
                 beat = &m;
                 bw = w;
             }
@@ -359,7 +360,7 @@ void MarkersTick()
     } else
         StopBeat();
     if (door && settings.doorSound) {
-        SynthLevel(g_door, Level(settings.doorVolume, dw.dist, kDoorRange), dw.pan);
+        SynthLevel(g_door, Level(settings.doorVolume, dw.dist, kDoorRange, 0.8f), dw.pan);
         if (!g_doorOn) SynthLoop(g_door, kDoorSteps, 2, kDoorLength, false);
         if (g_doorOn != door->e) Log1("door", *door, dw);
         g_doorOn = door->e;

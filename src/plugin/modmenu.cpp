@@ -40,6 +40,8 @@ const Item kItems[] = {
     {str::SetFloorButtonVolume, nullptr, &Settings::floorButtonVolume},
     {str::SetPortal, &Settings::portalSound, nullptr},
     {str::SetPortalVolume, nullptr, &Settings::portalVolume},
+    {str::SetWallBump, &Settings::wallBump, nullptr},
+    {str::SetWallBumpVolume, nullptr, &Settings::wallBumpVolume},
 };
 const int kCount = sizeof kItems / sizeof kItems[0];
 

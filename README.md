@@ -57,10 +57,18 @@ Things in the chamber, the nearest of each, the same way:
   full chord.
 - Open portals: blue hums softly, orange a little brighter.
 
+Only things in sight are heard (or seen in the last two seconds, or right next to you), so the
+next room stays quiet until you get there.
+
+The exit elevator gets the objective pad once you pass the exit grill; stepping in resolves it.
+
+Walking into a wall plays a kick from the wall's side, and again every 0.7 seconds while you keep
+pushing.
+
 The chamber sign is read when the map switches it on, as you come to it, not when the level loads.
 
 All three cues are synthesized live by CalmSynth's engine (`cuesynth.dll`), from the patches
-`sounds\turn.calmsynth`, `sounds\look.calmsynth` and `sounds\objective.calmsynth`, `sounds\bell.calmsynth`, `sounds\beat.calmsynth`, `sounds\door.calmsynth`, `sounds\glass.calmsynth`, `sounds\pulse.calmsynth`, `sounds\hum_blue.calmsynth`, `sounds\hum_orange.calmsynth`; edit those with CalmSynth to change the sound. A
+`sounds\turn.calmsynth`, `sounds\look.calmsynth` and `sounds\objective.calmsynth`, `sounds\bell.calmsynth`, `sounds\beat.calmsynth`, `sounds\door.calmsynth`, `sounds\glass.calmsynth`, `sounds\pulse.calmsynth`, `sounds\hum_blue.calmsynth`, `sounds\hum_orange.calmsynth`, `sounds\kick.calmsynth`; edit those with CalmSynth to change the sound. A
 `sounds\turn.wav` replaces the turn blip with a recording. Without cuesynth.dll the turn blip falls
 back to a built-in one and the look tone is silent.
 

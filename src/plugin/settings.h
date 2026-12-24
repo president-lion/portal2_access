@@ -18,13 +18,15 @@ struct Settings {
     bool interactSound = true;  // a plucked bell beat on things to use
     int interactVolume = 45;    // percent
     bool doorSound = true;      // a soft "da da" on open doors
-    int doorVolume = 30;        // percent
+    int doorVolume = 60;        // percent
     bool cubeSound = true;      // a glass pad on cubes
     int cubeVolume = 40;
     bool floorButtonSound = true; // a pulse figure on floor buttons
     int floorButtonVolume = 40;
     bool portalSound = true;    // a hum on open portals
     int portalVolume = 40;
+    bool wallBump = true;       // a kick when you walk into a wall
+    int wallBumpVolume = 50;
 };
 extern Settings settings;
 

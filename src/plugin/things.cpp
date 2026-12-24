@@ -7,6 +7,7 @@
 #include "settings.h"
 #include "spatial.h"
 #include "synth.h"
+#include "trace.h"
 #include <stdio.h>
 #include <string.h>
 #include <unordered_map>
@@ -115,6 +116,7 @@ void ThingsInit()
 
 void ThingsLevelStart()
 {
+    HeardReset();
     g_lastScan = 0;
     g_wasPressed.clear();
     g_wasHeld.clear();
@@ -152,6 +154,7 @@ void ThingsTick()
     for (auto &it : g_items) {
         if (EntAt(it.slot) != it.e || !EntCentre(it.e, at)) continue;
         Where w = Locate(eye, pitch, yaw, at);
+        bool heard = Heard(it.e, eye, at, w.dist);
         switch (it.kind) {
         case Cube: {
             int type = -1;
@@ -166,7 +169,7 @@ void ThingsTick()
                 }
             }
             g_wasHeld[it.e] = isHeld;
-            if (!isHeld && w.dist < kCubeRange && (!cube || w.dist < cw.dist)) {
+            if (!isHeld && heard && w.dist < kCubeRange && (!cube || w.dist < cw.dist)) {
                 cube = &it;
                 cw = w;
             }
@@ -176,13 +179,13 @@ void ThingsTick()
             bool down = Pressed(it.e);
             if (down && !g_wasPressed[it.e]) {
                 Log1("pressed", it.e, w);
-                if (settings.floorButtonSound && w.dist < kButtonRange) {
+                if (settings.floorButtonSound && heard && w.dist < kButtonRange) {
                     SynthLevel(g_pulseChord, DistanceLevel(settings.floorButtonVolume / 100.0f, w.dist, kButtonRange), w.pan);
                     SynthLoop(g_pulseChord, kPulseChord, 4, 0.5, true);
                 }
             }
             g_wasPressed[it.e] = down;
-            if (!down && w.dist < kButtonRange && (!button || w.dist < bw.dist)) {
+            if (!down && heard && w.dist < kButtonRange && (!button || w.dist < bw.dist)) {
                 button = &it;
                 bw = w;
             }
@@ -192,7 +195,7 @@ void ThingsTick()
             bool open = false, orangeOne = false;
             EntRead(it.e, "m_bActivated", open);
             EntRead(it.e, "m_bIsPortal2", orangeOne);
-            if (!open || w.dist > kPortalRange) break;
+            if (!open || !heard || w.dist > kPortalRange) break;
             if (orangeOne && (!orange || w.dist < ow.dist)) {
                 orange = &it;
                 ow = w;

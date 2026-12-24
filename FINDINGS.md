@@ -162,6 +162,17 @@ IMemAlloc: 5 Free(void*) (verified: `ret 4`; index 4 is the debug Free with `ret
   and Bb4 are let go, A3 F4 A4 come in over the shared F3 C4 C5, filter fully open, and
   sounds\bell.calmsynth strums F4 A4 C5 F5 A5 C6 70 ms apart; held 1.8 s, released (pad release 0.8 s).
   Logged to scan.log.
+- Traces (trace.cpp): EngineTraceServer004 from engine.dll, TraceRay at vtable 5 (SAR's offset),
+  called __fastcall with a Ray_t of four 16-byte aligned vectors, a filter object whose vtable is
+  ShouldHitEntity, GetTraceType. Box traces set extents and isRay false. Heard(): a thing is heard when
+  a MASK_VISIBLE line from the eye reaches it (or stops within 40 units: portals on walls).
+- Wall bump (bump.cpp): player m_nButtons (IN_FORWARD 8, IN_BACK 16, IN_MOVELEFT 512,
+  IN_MOVERIGHT 1024) gives the push direction; a 31x31x32 box at origin+38 swept 6 units that way
+  hitting a surface with |normal.z| < 0.7, while m_vecAbsVelocity along it is under 60.
+- Exit elevator (objective.cpp): trigger_teleport "*elevator_1_player_teleport" (37 sp maps); the
+  step-in trigger_once is the one centred over it; armed once the trigger_once
+  "*source_elevator_door_open_trigger" (at the exit grill) is gone. Noclip does not touch triggers;
+  fire @exit_door-door_open_relay to get through a chamber door in a test.
 - Things (things.cpp): prop_weighted_cube m_nCubeType 0 = regular; player m_hAttachedObject = the
   held object (handle). prop_floor_button pressed when m_nSequence == m_DownSequence (up 1, down 3
   on button_1-button). prop_portal m_bActivated = open, m_bIsPortal2 = orange. Test: ent_fire

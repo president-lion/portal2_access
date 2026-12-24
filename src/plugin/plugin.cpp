@@ -17,6 +17,8 @@
 #include "objective.h"
 #include "markers.h"
 #include "things.h"
+#include "trace.h"
+#include "bump.h"
 #include <stdio.h>
 #include <string.h>
 #include <string>
@@ -220,6 +222,7 @@ void Tick()
         ObjectiveTick();
         MarkersTick();
         ThingsTick();
+        BumpTick();
     } __except (EXCEPTION_EXECUTE_HANDLER) {
         static int crashes = 0;
         if (crashes++ < 5) Log("tick: exception 0x%08lx caught", GetExceptionCode());
@@ -249,6 +252,8 @@ public:
         ObjectiveInit();
         MarkersInit();
         ThingsInit();
+        TraceInit();
+        BumpInit();
         MenuInit();
         InstallHook();
         if (!HasLaunchFlag("-p2a_nopaintcap")) PaintCapInstall();

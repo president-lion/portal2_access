@@ -1,0 +1,34 @@
+#pragma once
+#include "ents.h"
+
+namespace p2a {
+
+// Ray traces through the server's IEngineTrace (EngineTraceServer004 in engine.dll, TraceRay at
+// vtable 5, as SAR uses on this build). The player is never hit.
+bool TraceInit();
+bool TraceReady();
+
+struct TraceHit {
+    float fraction; // 1 = nothing in the way
+    Vec3 end;
+    Vec3 normal;
+    void *entity;   // what was hit (the world entity for brushes)
+};
+
+// Masks (Source contents flags).
+const unsigned kMaskSolid = 0x1 | 0x4000 | 0x2 | 0x2000000 | 0x8;               // MASK_SOLID
+const unsigned kMaskPlayerSolid = kMaskSolid | 0x10000;                         // + player clip
+const unsigned kMaskVisible = 0x1 | 0x4000 | 0x80 | 0x2000;                     // MASK_VISIBLE
+
+// A line from a to b; `ignore` (besides the player) may be null.
+bool TraceLine(const Vec3 &a, const Vec3 &b, unsigned mask, void *ignore, TraceHit &out);
+// A box (half sizes `half`) swept from a to b.
+bool TraceBox(const Vec3 &a, const Vec3 &b, const Vec3 &half, unsigned mask, TraceHit &out);
+// True when nothing solid stands between the eye and the point (or the thing itself is hit first).
+bool CanSee(const Vec3 &eye, const Vec3 &at, void *thing);
+// Whether a thing should be heard: in sight now or within the last 2 s, or very near (150 units).
+// Things behind the walls of another room stay quiet. Traces each thing at most every 0.15 s.
+bool Heard(void *thing, const Vec3 &eye, const Vec3 &at, float dist);
+void HeardReset(); // at level change
+
+} // namespace p2a

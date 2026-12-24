@@ -82,6 +82,8 @@ constexpr const char *SetFloorButton = "Floor button sound";
 constexpr const char *SetFloorButtonVolume = "Floor button volume";
 constexpr const char *SetPortal = "Portal hum";
 constexpr const char *SetPortalVolume = "Portal hum volume";
+constexpr const char *SetWallBump = "Wall bump";
+constexpr const char *SetWallBumpVolume = "Wall bump volume";
 
 // Facing and looking.
 constexpr const char *LookLevel = "level";
