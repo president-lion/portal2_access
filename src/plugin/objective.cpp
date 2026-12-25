@@ -225,12 +225,36 @@ const Ignore kIgnore[] = {
     {"sp_a2_laser_relays", "door_0-testchamber_door"},
     {"sp_a2_column_blocker", "testchamber_door"},
     {"sp_a1_intro3", "door_2"},
+    {"sp_a2_bts1", "pre_solved_chamber-door_1-testchamber_door"},
+    {"sp_a4_laser_platform", "tb_catch_inner_door"},
+    {"sp_a2_bts4", "conveyor_turret_aisc"},
+    {"sp_a2_bts4", "player_looking_at_potato_plant_aisc"},
+    {"sp_a2_bts4", "player_NOT_looking_at_potato_plant_aisc"},
+    {"sp_a2_bts5", "enable_crusherkill_conditions"},
+    {"sp_a2_bts5", "disable_crusherkill_conditions"},
+    {"sp_a2_core", "entry_door_swap_aisc"},
+    {"sp_a2_core", "stalemate_door_swap_aisc"},
+    // Unnamed doors that never open, by position ("@x y z", within 40 units).
+    {"sp_a4_intro", "@96 1008 0"},
+    {"sp_a4_finale1", "@-3856 -7680 128"},
+    {"sp_a4_laser_platform", "@3632 -608 -232"},
+    {"sp_a4_laser_platform", "@3472 -916 -2512"},
+    {"sp_a4_speed_tb_catch", "@-464 1872 -192"},
 };
 
 bool Ignored(void *e)
 {
-    for (auto &ig : kIgnore)
-        if (!_stricmp(g_map, ig.map) && !_stricmp(EntName(e), ig.name)) return true;
+    for (auto &ig : kIgnore) {
+        if (_stricmp(g_map, ig.map)) continue;
+        if (ig.name[0] == '@') {
+            Vec3 p, o;
+            if (sscanf_s(ig.name + 1, "%f %f %f", &p.x, &p.y, &p.z) == 3 && EntOrigin(e, o)) {
+                float dx = o.x - p.x, dy = o.y - p.y, dz = o.z - p.z;
+                if (dx * dx + dy * dy + dz * dz < 40 * 40) return true;
+            }
+        } else if (!_stricmp(EntName(e), ig.name))
+            return true;
+    }
     return false;
 }
 

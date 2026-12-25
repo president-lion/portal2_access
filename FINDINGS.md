@@ -186,6 +186,12 @@ IMemAlloc: 5 Free(void*) (verified: `ret 4`; index 4 is the debug Free with `ret
   player still stands on; use a 32 unit box (bump.cpp FloorAt). sp_a1_intro3 orange_2 opens onto a
   ledge from y 2296 to about 2150 at z -256; walking out at 175 u/s you are off it in 0.8 s.
   Test aid: inbox "track N" logs position, velocity and yaw every tick to logs\track.log.
+- Map audit (2026-12-24, research/audit, gitignored): per-map routes, mechanics, gaps for all 63 SP
+  maps. Act 4 departure elevators start from an unnamed trigger_multiple over the teleport (no
+  trigger_once). Most maps have arrival and departure source_elevator_door_open_trigger: use the
+  one nearest the departure teleport. Negative ai_script_conditions FOV = player must NOT look.
+  Cube types in game: a3 cubes read m_nCubeType 4 (antique). Route data: src/plugin/route_data.h
+  (229 steps, 28 maps); a step ends when its "*N" model entity is gone or, ROUTE_BOX, stood in.
 - Portal shots (portalshot.cpp): a rising IN_ATTACK (1) / IN_ATTACK2 (2048) in player m_nButtons
   with weapon_portalgun m_bCanFirePortal1/2; the gun places the portal in the same frame as the
   shot, so compare against the previous tick's snapshot. A prop_portal's origin is the middle of

@@ -91,6 +91,11 @@ height being scanned. It is louder the nearer the surface, softer behind you, an
 relative to the way you faced when you pressed F. F again stops it. Its volume and speed (8 seconds
 a turn at 0 %, 1.5 seconds at 100 %) are in Ctrl+M.
 
+Maps with no test chamber doors or standard elevator (the wake-up, the escape behind the scenes, the
+core, the old facility, the finale) have a route: the pad points at each checkpoint along the way in
+turn, and Home names it ("follow Wheatley", "the lift", "the way on"). In a puzzle area on a route it
+points at the area, never at a solution.
+
 In the first portal gun chambers (sp_a1_intro3 to sp_a1_intro6), which act as a tutorial, the pad
 also shows where a portal goes: a spot the map marks for one, or, when a fixed orange portal is out of
 reach and your gun fires only blue, the nearest wall at walking height you can get to; once your blue
