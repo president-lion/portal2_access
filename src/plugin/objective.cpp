@@ -213,16 +213,40 @@ struct Objective {
     float fov = 360;     // degrees
 };
 
+// Things the audit found the way-on and the conditions should leave alone, per map: conditions the
+// game uses for flavour lines (following them leads you to a live turret or nowhere), and chamber
+// doors that never open.
+struct Ignore {
+    const char *map, *name;
+};
+const Ignore kIgnore[] = {
+    {"sp_a2_trust_fling", "catapulted_turret_aisc"},
+    {"sp_a2_ricochet", "robo_rubble_scrape_aisc"},
+    {"sp_a2_laser_relays", "door_0-testchamber_door"},
+    {"sp_a2_column_blocker", "testchamber_door"},
+    {"sp_a1_intro3", "door_2"},
+};
+
+bool Ignored(void *e)
+{
+    for (auto &ig : kIgnore)
+        if (!_stricmp(g_map, ig.map) && !_stricmp(EntName(e), ig.name)) return true;
+    return false;
+}
+
 bool Active(int slot, Objective &o)
 {
     void *e = EntAt(slot);
-    if (!e || strcmp(EntClass(e), "ai_script_conditions") != 0) return false;
+    if (!e || strcmp(EntClass(e), "ai_script_conditions") != 0 || Ignored(e)) return false;
     bool disabled = true;
     if (!EntRead(e, "m_fDisabled", disabled) || disabled) return false;
     float prox = 0, fov = 360;
     EntRead(e, "m_flPlayerTargetProximity", prox);
     EntRead(e, "m_flPlayerTargetFOV", fov);
     if (prox <= 0 && fov >= 360) return false; // no test of the player against a target
+    // A negative FOV means the game waits for you NOT to look (ai_scriptconditions IsInFOV): no
+    // place to point at.
+    if (fov < 0) return false;
     uint32_t h = 0xFFFFFFFF;
     void *t = nullptr;
     if (EntRead(e, "m_hTarget", h)) t = EntFromHandle(h);
@@ -265,6 +289,7 @@ struct Elevator {
     int openSlot = -1;
     void *open = nullptr;
     bool searched = false, armed = false, logged = false;
+    bool multi = false, done = false; // act 4: the step-in is a trigger_multiple that stays; done once stood in
     Vec3 at = {0, 0, 0};
     int doorSlot = -1; // the chamber's exit door: the test chamber door nearest the elevator
     void *door = nullptr;
@@ -311,6 +336,20 @@ void FindElevator()
             g_elev.at = c;
         }
     }
+    // Act 4 elevators start the ride from an unnamed trigger_multiple over the teleport (it sets the
+    // logic_branch "...in_elevator"), with no trigger_once.
+    for (int i = 0; !g_elev.step && i < EntsCount(); i++) {
+        void *e = EntAt(i);
+        Vec3 c;
+        if (!e || strcmp(EntClass(e), "trigger_multiple") || !EntCentre(e, c)) continue;
+        float d = sqrtf((c.x - tp.x) * (c.x - tp.x) + (c.y - tp.y) * (c.y - tp.y));
+        if (d < 64 && fabsf(c.z - tp.z) < 200) {
+            g_elev.slot = i;
+            g_elev.step = e;
+            g_elev.at = c;
+            g_elev.multi = true;
+        }
+    }
     float bestDoor = 1500;
     for (int i = 0; g_elev.step && i < EntsCount(); i++) {
         void *e = EntAt(i);
@@ -330,17 +369,28 @@ void FindElevator()
     LogTo("scan.log", line);
 }
 
+bool InBox(void *e, const Vec3 &feet);
+
 bool ElevatorActive(Objective &o)
 {
     if (!g_elev.searched) FindElevator();
-    if (!g_elev.step || EntAt(g_elev.slot) != g_elev.step) return false;
+    if (!g_elev.step || EntAt(g_elev.slot) != g_elev.step || g_elev.done) return false;
+    if (g_elev.multi) {
+        Vec3 feet;
+        void *pl = EntAt(1);
+        if (pl && EntOrigin(pl, feet) && InBox(g_elev.step, feet)) {
+            g_elev.done = true;
+            LogTo("scan.log", "objective: in the exit elevator");
+            return false;
+        }
+    }
     if (!g_elev.armed) {
         if (g_elev.open && EntAt(g_elev.openSlot) == g_elev.open) return false;
         g_elev.armed = true;
         LogTo("scan.log", "objective: elevator armed");
     }
     o.cond = g_elev.step;
-    o.slot = g_elev.slot;
+    o.slot = g_elev.multi ? -4 : g_elev.slot;
     o.target = nullptr;
     o.at = g_elev.at;
     o.proximity = 40;
@@ -392,10 +442,11 @@ void FindWay()
         const char *c = EntClass(e);
         const char *model = nullptr;
         if (!strcmp(c, "prop_testchamber_door")) {
+            if (Ignored(e)) continue;
             g_way.doors.push_back({i, e});
             // A door you start next to (the one you came in by) counts as passed.
             Vec3 d;
-            if (haveEye && EntCentre(e, d) && (d.x - eye.x) * (d.x - eye.x) + (d.y - eye.y) * (d.y - eye.y) < 120 * 120)
+            if (haveEye && EntCentre(e, d) && (d.x - eye.x) * (d.x - eye.x) + (d.y - eye.y) * (d.y - eye.y) < 200 * 200)
                 g_way.passed.insert(e);
         } else if (!strcmp(c, "prop_dynamic") && EntRead(e, "m_ModelName", model) && model && Contains(model, "prop_portalgun")) {
             g_way.gunSlot = i;
@@ -706,13 +757,137 @@ bool TutorialActive(Objective &o)
 }
 
 bool StoryGoalActive(Objective &o);
+int RouteActive(Objective &o);
 
 bool GoalActive(Objective &o)
 {
     if (StoryGoalActive(o)) return true;
+    int r = RouteActive(o);
+    if (r == 1) return true;
+    if (r == 2) return false;
     if (TutorialActive(o)) return true;
     if (ElevatorActive(o)) return true;
     return WayActive(o);
+}
+
+// ---- Routes: maps with no chamber doors or standard elevator (escape, old facility, story maps)
+// get an ordered list of steps from the map audit (route_data.h). A step points at a place until the
+// entity that marks it is gone (a trigger_once that fired, a button killed on use, any class), or,
+// for triggers that stay (ROUTE_BOX), until your feet have been inside its box. Progress is the
+// furthest step done, so a skipped checkpoint never points you back. ROUTE_WAIT: while the step's
+// trigger is disabled the story is not ready; the pad stays silent rather than point the way on.
+// ROUTE_AREA: a puzzle area on the route; the point is the room, never a portal spot.
+enum { ROUTE_BOX = 1, ROUTE_WAIT = 2, ROUTE_AREA = 4 };
+struct RouteStep {
+    const char *map;
+    const char *end; // "*31": the brush model of the entity whose removal ends the step; "name:x": by targetname
+    Vec3 at;
+    float proximity;
+    const char *what;
+    int flags;
+};
+#include "route_data.h"
+
+struct RouteState {
+    bool searched = false;
+    std::vector<const RouteStep *> steps;
+    std::vector<int> slot;
+    std::vector<void *> ent;
+    std::vector<bool> done;
+    int progress = -1; // the furthest step done
+} g_route;
+
+void FindRoute()
+{
+    g_route.searched = true;
+    for (auto &s : kRoute)
+        if (!_stricmp(s.map, g_map)) g_route.steps.push_back(&s);
+    size_t n = g_route.steps.size();
+    if (!n) return;
+    g_route.slot.assign(n, -1);
+    g_route.ent.assign(n, nullptr);
+    g_route.done.assign(n, false);
+    int missing = 0;
+    for (size_t k = 0; k < n; k++) {
+        const char *end = g_route.steps[k]->end;
+        bool byName = !strncmp(end, "name:", 5);
+        for (int i = 0; i < EntsCount(); i++) {
+            void *e = EntAt(i);
+            if (!e) continue;
+            const char *model = nullptr;
+            bool hit = byName ? !_stricmp(EntName(e), end + 5) : (EntRead(e, "m_ModelName", model) && model && !strcmp(model, end));
+            if (hit) {
+                g_route.slot[k] = i;
+                g_route.ent[k] = e;
+                break;
+            }
+        }
+        if (!g_route.ent[k]) {
+            missing++;
+            char line[160];
+            _snprintf_s(line, _TRUNCATE, "objective: route step %d end %s not found", (int)k, end);
+            LogTo("scan.log", line);
+        }
+    }
+    char line[96];
+    _snprintf_s(line, _TRUNCATE, "objective: route of %d steps, %d ends missing", (int)n, missing);
+    LogTo("scan.log", line);
+}
+
+bool InBox(void *e, const Vec3 &feet)
+{
+    Vec3 o, mn = {0, 0, 0}, mx = {0, 0, 0};
+    if (!EntOrigin(e, o)) return false;
+    EntRead(e, "m_vecMins", mn);
+    EntRead(e, "m_vecMaxs", mx);
+    return feet.x >= o.x + mn.x - 8 && feet.x <= o.x + mx.x + 8 && feet.y >= o.y + mn.y - 8 && feet.y <= o.y + mx.y + 8 &&
+           feet.z >= o.z + mn.z - 40 && feet.z <= o.z + mx.z + 8;
+}
+
+// 0: no route here (or it is finished); 1: `o` is the step; 2: hold the pad silent (story not ready).
+int RouteActive(Objective &o)
+{
+    if (!g_route.searched) FindRoute();
+    size_t n = g_route.steps.size();
+    if (!n) return 0;
+    Vec3 feet = {0, 0, 0};
+    void *player = EntAt(1);
+    bool haveFeet = player && EntOrigin(player, feet);
+    for (size_t k = 0; k < n; k++) {
+        if (g_route.done[k]) continue;
+        void *e = g_route.ent[k];
+        bool gone = !e || EntAt(g_route.slot[k]) != e;
+        bool box = !gone && (g_route.steps[k]->flags & ROUTE_BOX) && haveFeet && InBox(e, feet);
+        if (gone || box) {
+            g_route.done[k] = true;
+            if ((int)k > g_route.progress) {
+                g_route.progress = (int)k;
+                char line[128];
+                _snprintf_s(line, _TRUNCATE, "objective: route step %d done (%s)", (int)k, gone ? "gone" : "stood in");
+                LogTo("scan.log", line);
+            }
+        }
+    }
+    for (size_t k = g_route.progress + 1; k < n; k++) {
+        if (g_route.done[k]) continue;
+        const RouteStep *s = g_route.steps[k];
+        void *e = g_route.ent[k];
+        if (s->flags & ROUTE_WAIT) {
+            bool disabled = false;
+            if (EntRead(e, "m_bDisabled", disabled) && disabled) return 2;
+        }
+        o.cond = e;
+        // Steps that end by being stood in do not disappear: no slot, so the pad moves on without the
+        // resolve chord the removal of a trigger plays.
+        o.slot = (s->flags & ROUTE_BOX) ? -4 : g_route.slot[k];
+        o.target = nullptr;
+        o.at = s->at;
+        o.proximity = s->proximity;
+        o.fov = 360;
+        o.what = s->what;
+        return 1;
+    }
+    return 0;
 }
 
 bool StoryGoalActive(Objective &o)
@@ -740,6 +915,7 @@ void ObjectiveSetMap(const char *map)
     g_elev = Elevator();
     g_way = Way();
     g_tut = Tutorial();
+    g_route = RouteState();
 }
 
 void ObjectiveInit()

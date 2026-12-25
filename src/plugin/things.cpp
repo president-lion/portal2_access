@@ -56,7 +56,7 @@ void Scan()
         void *e = EntAt(i);
         if (!e) continue;
         const char *c = EntClass(e);
-        if (!strcmp(c, "prop_weighted_cube"))
+        if (!strcmp(c, "prop_weighted_cube") || !strcmp(c, "prop_monster_box"))
             g_items.push_back({i, e, Cube});
         else if (!strcmp(c, "prop_floor_button") || !strcmp(c, "prop_under_floor_button") ||
                  !strcmp(c, "prop_floor_cube_button") || !strcmp(c, "prop_floor_ball_button"))
@@ -318,8 +318,7 @@ void ThingsTick()
         switch (it.kind) {
         case Cube: {
             int type = -1;
-            EntRead(it.e, "m_nCubeType", type);
-            if (type != 0) break; // regular cubes only, for now
+            EntRead(it.e, "m_nCubeType", type); // every kind for now (companion, reflection, sphere, antique, monster box)
             bool isHeld = it.e == held;
             if (isHeld && !g_wasHeld[it.e]) {
                 Log1("picked up", it.e, w);
