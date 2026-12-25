@@ -287,18 +287,23 @@ void FindElevator()
             haveTp = EntCentre(e, tp);
     }
     if (!haveTp) return;
-    float best = 96;
+    float best = 96, bestOpen = 1e30f;
     for (int i = 0; i < EntsCount(); i++) {
         void *e = EntAt(i);
         if (!e || strcmp(EntClass(e), "trigger_once")) continue;
-        if (EndsWith(EntName(e), "source_elevator_door_open_trigger")) {
-            g_elev.openSlot = i;
-            g_elev.open = e;
-            continue;
-        }
         Vec3 c;
         if (!EntCentre(e, c)) continue;
         float d = sqrtf((c.x - tp.x) * (c.x - tp.x) + (c.y - tp.y) * (c.y - tp.y));
+        // Most maps have two: the arrival elevator's (gone as soon as you arrive) and the exit's.
+        if (EndsWith(EntName(e), "source_elevator_door_open_trigger")) {
+            float d3 = d * d + (c.z - tp.z) * (c.z - tp.z);
+            if (d3 < bestOpen) {
+                bestOpen = d3;
+                g_elev.openSlot = i;
+                g_elev.open = e;
+            }
+            continue;
+        }
         if (d < best && fabsf(c.z - tp.z) < 160) {
             best = d;
             g_elev.slot = i;
