@@ -36,5 +36,9 @@ bool CanSee(const Vec3 &eye, const Vec3 &at, void *thing, unsigned mask = kMaskV
 // every 0.15 s. Pass kMaskVisible to hear things seen through glass too.
 bool Heard(void *thing, const Vec3 &eye, const Vec3 &at, float dist, unsigned mask = kMaskSolid);
 void HeardReset(); // at level change
+// Would a whole portal (64 wide, 112 tall) fit on this wall around `hit`: every sample point over
+// the portal's area lies on the same flat, portalable world surface, with nothing sticking out in
+// front. Walls only (|normal.z| < 0.5).
+bool PortalFits(const Vec3 &hit, const Vec3 &normal);
 
 } // namespace p2a

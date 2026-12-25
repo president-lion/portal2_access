@@ -154,4 +154,30 @@ bool Heard(void *thing, const Vec3 &eye, const Vec3 &at, float dist, unsigned ma
 
 void HeardReset() { g_sight.clear(); }
 
+bool PortalFits(const Vec3 &hit, const Vec3 &n)
+{
+    if (fabsf(n.z) >= 0.5f) return false;
+    // The portal's up is world up laid onto the wall; right is across it.
+    Vec3 u = {-n.x * n.z, -n.y * n.z, 1 - n.z * n.z};
+    float ul = sqrtf(u.x * u.x + u.y * u.y + u.z * u.z);
+    u = {u.x / ul, u.y / ul, u.z / ul};
+    Vec3 r = {n.y * u.z - n.z * u.y, n.z * u.x - n.x * u.z, n.x * u.y - n.y * u.x};
+    float plane = hit.x * n.x + hit.y * n.y + hit.z * n.z;
+    const float xs[] = {-30, -15, 0, 15, 30}, ys[] = {-54, -36, -18, 0, 18, 36, 54};
+    void *world = EntAt(0);
+    for (float x : xs)
+        for (float y : ys) {
+            Vec3 p = {hit.x + r.x * x + u.x * y, hit.y + r.y * x + u.y * y, hit.z + r.z * x + u.z * y};
+            Vec3 a = {p.x + n.x * 12, p.y + n.y * 12, p.z + n.z * 12}, b = {p.x - n.x * 4, p.y - n.y * 4, p.z - n.z * 4};
+            TraceHit h;
+            if (!TraceLine(a, b, kMaskShotPortal, nullptr, h)) return false;
+            if (h.startSolid || h.fraction >= 1 || h.entity != world) return false;
+            if ((h.surfaceFlags & 0x24) || (h.contents & 0x2)) return false;
+            if (h.normal.x * n.x + h.normal.y * n.y + h.normal.z * n.z < 0.99f) return false;
+            float d = h.end.x * n.x + h.end.y * n.y + h.end.z * n.z - plane;
+            if (fabsf(d) > 2) return false;
+        }
+    return true;
+}
+
 } // namespace p2a

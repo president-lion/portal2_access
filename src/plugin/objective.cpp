@@ -682,6 +682,7 @@ bool SweepWalkSpot(const Vec3 &eye, const Vec3 &feet, Vec3 &out, Vec3 &outNormal
             Vec3 c = {h.end.x, h.end.y, h.end.z};
             // The portal centres on the hit: aim for one you fit through standing.
             if (!WalkIn(feet, c, h.normal, 1200, 45, 75)) continue;
+            if (!PortalFits(c, h.normal)) continue; // a whole portal has to fit, or the shot fails
             float dx = c.x - feet.x, dy = c.y - feet.y, d = dx * dx + dy * dy;
             if (d < best) {
                 best = d;
@@ -765,8 +766,27 @@ bool TutorialActive(Objective &o)
     // you move and turn; a new one is looked for only when it is no good from where you are.
     if (t - g_tut.lastSweep > 0.5) {
         g_tut.lastSweep = t;
-        if (!g_tut.haveSpot || !WalkIn(feet, g_tut.spot, g_tut.spotNormal, 1200, 30, 90))
+        // Still in a straight shot from your eye (a spot picked from elsewhere may be out of sight now).
+        bool inSight = false;
+        if (g_tut.haveSpot) {
+            TraceHit sh;
+            Vec3 d = {g_tut.spot.x - eye.x, g_tut.spot.y - eye.y, g_tut.spot.z - eye.z};
+            Vec3 past = {g_tut.spot.x + d.x * 0.05f, g_tut.spot.y + d.y * 0.05f, g_tut.spot.z + d.z * 0.05f};
+            if (TraceLine(eye, past, kMaskShotPortal, nullptr, sh) && sh.fraction < 1 && sh.entity == EntAt(0) &&
+                !(sh.surfaceFlags & 0x24) && !(sh.contents & 0x2)) {
+                float ex = sh.end.x - g_tut.spot.x, ey = sh.end.y - g_tut.spot.y, ez = sh.end.z - g_tut.spot.z;
+                inSight = ex * ex + ey * ey + ez * ez < 16 * 16;
+            }
+        }
+        if (!g_tut.haveSpot || !inSight || !WalkIn(feet, g_tut.spot, g_tut.spotNormal, 1200, 30, 90)) {
             g_tut.haveSpot = SweepWalkSpot(eye, feet, g_tut.spot, g_tut.spotNormal);
+            if (g_tut.haveSpot) {
+                char line[128];
+                _snprintf_s(line, _TRUNCATE, "objective: tutorial spot -> point at %.0f %.0f %.0f, normal %.2f %.2f %.2f", g_tut.spot.x,
+                            g_tut.spot.y, g_tut.spot.z, g_tut.spotNormal.x, g_tut.spotNormal.y, g_tut.spotNormal.z);
+                LogTo("scan.log", line);
+            }
+        }
     }
     if (!g_tut.haveSpot) return false;
     o.cond = &g_tut;
@@ -1069,6 +1089,14 @@ void ObjectiveTick()
         if (on) {
             float ex = h.end.x - at.x, ey = h.end.y - at.y, ez = h.end.z - at.z;
             on = ex * ex + ey * ey + ez * ez < 24 * 24;
+        }
+        static double lastAimLog = 0;
+        if (t - lastAimLog > 1) {
+            lastAimLog = t;
+            char al[160];
+            _snprintf_s(al, _TRUNCATE, "objective aim: eye %.0f %.0f %.0f hits %.0f %.0f %.0f (fraction %.2f, world %d, flags %x)", eye.x, eye.y,
+                        eye.z, h.end.x, h.end.y, h.end.z, h.fraction, h.entity == EntAt(0), h.surfaceFlags);
+            LogTo("scan.log", al);
         }
         if (on && g_lock) {
             SynthBend(g_lock, bend < -1 ? -1 : bend > 1 ? 1 : bend);
