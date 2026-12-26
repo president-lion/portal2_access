@@ -114,6 +114,10 @@ Walking toward a drop (more than a jump's height, where you would no longer stan
 pulse from that side: 8ths about 2.5 metres before the edge, 16ths right at it. Stop or turn. It
 follows the wall bump setting and volume.
 
+Edge stop (on by default, Ctrl+M): when you walk to the very edge of such a drop, your movement keys
+are let go, with a double knock. Press forward again to step off on purpose; it won't stop you again
+until you've moved away from every edge.
+
 Coming out of a portal plays a quick rising run on the xylophone. Exits often open onto a small
 ledge, so let go of forward when you hear it.
 

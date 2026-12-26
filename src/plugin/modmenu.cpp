@@ -42,6 +42,7 @@ const Item kItems[] = {
     {str::SetPortalVolume, nullptr, &Settings::portalVolume},
     {str::SetWallBump, &Settings::wallBump, nullptr},
     {str::SetWallBumpVolume, nullptr, &Settings::wallBumpVolume},
+    {str::SetEdgeStop, &Settings::edgeStop, nullptr},
     {str::SetSonarVolume, nullptr, &Settings::sonarVolume},
     {str::SetSonarSpeed, nullptr, &Settings::sonarSpeed},
 };

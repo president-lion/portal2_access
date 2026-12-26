@@ -35,6 +35,12 @@ int g_ledgeOn = 0; // 0 off, 1 near (8ths), 2 at the edge (16ths)
 const SynthStep kLedgeNear[] = {{0, 45, 0.9f, 0.1}, {0.25, 45, 0.9f, 0.1}};
 const SynthStep kLedgeEdge[] = {{0, 45, 1.0f, 0.06}, {0.125, 45, 1.0f, 0.06}, {0.25, 45, 1.0f, 0.06}, {0.375, 45, 1.0f, 0.06}};
 
+// Edge stop: walking toward a drop, at the edge your movement keys are let go (as if released) with
+// a double knock. Press again to step off on purpose: it does not stop you again until you have been
+// away from every edge.
+bool g_edgeArmed = true;
+const SynthStep kEdgeStop[] = {{0, 48, 1.0f, 0.08}, {0.1, 48, 1.0f, 0.08}};
+
 void LedgeOff()
 {
     if (g_ledgeOn && g_ledge) SynthLoopStop(g_ledge);
@@ -85,11 +91,22 @@ void AwareTick(void *p, const Vec3 &o, int buttons, float yaw)
         LedgeOff();
         return;
     }
+    bool keys = (buttons & (IN_FORWARD | IN_BACK | IN_MOVELEFT | IN_MOVERIGHT)) != 0;
     wx /= len;
     wy /= len;
     int want = 0;
     if (!FloorAt(o, o.x + wx * 32, o.y + wy * 32)) want = 2;
     else if (!FloorAt(o, o.x + wx * 96, o.y + wy * 96)) want = 1;
+    if (want == 2 && keys && g_edgeArmed && settings.edgeStop) {
+        ClientCmd("-forward; -back; -moveleft; -moveright");
+        g_edgeArmed = false;
+        if (g_kick) {
+            SynthLevel(g_kick, settings.wallBumpVolume / 100.0f, 0);
+            SynthLoop(g_kick, kEdgeStop, 2, 0.4, true);
+        }
+        LogTo("nav.log", "ledge: edge stop");
+    }
+    if (!want) g_edgeArmed = true;
     if (want) {
         float rel = atan2f(wy, wx) - yaw / deg;
         SynthLevel(g_ledge, settings.wallBumpVolume / 100.0f, -sinf(rel));

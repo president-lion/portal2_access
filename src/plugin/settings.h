@@ -27,6 +27,7 @@ struct Settings {
     int portalVolume = 40;
     bool wallBump = true;       // a kick when you walk into a wall
     int wallBumpVolume = 50;
+    bool edgeStop = true;       // walking toward a drop lets go of your movement keys at the edge
     int sonarVolume = 50;       // surface scan (F)
     int sonarSpeed = 50;        // 0 % = 8 s a turn, 100 % = 1.5 s
 };

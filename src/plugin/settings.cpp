@@ -46,6 +46,7 @@ const Entry kEntries[] = {
     {"floor_button_sound", &Settings::floorButtonSound},
     {"portal_sound", &Settings::portalSound},
     {"wall_bump", &Settings::wallBump},
+    {"edge_stop", &Settings::edgeStop},
 };
 std::string Path() { return ModDir() + "settings.ini"; }
 } // namespace
