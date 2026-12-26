@@ -28,12 +28,20 @@ const SynthStep kThrough[] = {{0, 84, 0.9f, 0.05}, {0.05, 88, 0.9f, 0.05}, {0.1,
 Vec3 g_lastPos = {0, 0, 0};
 bool g_havePos = false;
 
-// A drop ahead: while you walk toward an edge with more than a jump's height below it, a low dark
-// pulse in 8ths from that side, faster when it is right in front of your feet.
+// Edges: while there is a drop (more than a jump's height) within about 3 metres in any direction,
+// a held electric supersaw bass on E2 from the nearest edge's side, stronger the nearer it is.
 SynthCue *g_ledge = nullptr;
-int g_ledgeOn = 0; // 0 off, 1 near (8ths), 2 at the edge (16ths)
-const SynthStep kLedgeNear[] = {{0, 45, 0.9f, 0.1}, {0.25, 45, 0.9f, 0.1}};
-const SynthStep kLedgeEdge[] = {{0, 45, 1.0f, 0.06}, {0.125, 45, 1.0f, 0.06}, {0.25, 45, 1.0f, 0.06}, {0.375, 45, 1.0f, 0.06}};
+bool g_ledgeOn = false;
+const int kEdgeKey = 40; // E2
+const float kEdgeRange = 120;
+double g_lastEdgeScan = 0;
+float g_edgeDist = 1e9f, g_edgeDirX = 0, g_edgeDirY = 0;
+
+// Height changes: a soft mallet, E4 then a note up or down by the change (a semitone per 8 units,
+// at least one), whenever the floor you stand on is higher or lower than the last one.
+SynthCue *g_step = nullptr;
+bool g_haveFloor = false;
+float g_floorZ = 0;
 
 // Edge stop: walking toward a drop, at the edge your movement keys are let go (as if released) with
 // a double knock. Press again to step off on purpose: it does not stop you again until you have been
@@ -43,8 +51,8 @@ const SynthStep kEdgeStop[] = {{0, 48, 1.0f, 0.08}, {0.1, 48, 1.0f, 0.08}};
 
 void LedgeOff()
 {
-    if (g_ledgeOn && g_ledge) SynthLoopStop(g_ledge);
-    g_ledgeOn = 0;
+    if (g_ledgeOn && g_ledge) SynthNoteOff(g_ledge, kEdgeKey);
+    g_ledgeOn = false;
 }
 
 // Would you still stand here (the player's footprint, x and y)? Floor within 72 below your feet
@@ -67,6 +75,8 @@ void AwareTick(void *p, const Vec3 &o, int buttons, float yaw)
             SynthLoop(g_through, kThrough, 4, 0.4, true);
             LogTo("nav.log", "through a portal");
         }
+        // A teleport (portal, elevator, setpos) starts a new floor reference without a note.
+        if (dx * dx + dy * dy + dz * dz > 64 * 64) g_haveFloor = false;
     }
     g_lastPos = o;
     g_havePos = true;
@@ -87,17 +97,73 @@ void AwareTick(void *p, const Vec3 &o, int buttons, float yaw)
         len = sqrtf(wx * wx + wy * wy);
         if (len < 40) len = 0;
     }
-    if (!g_ledge || len == 0 || ground == 0xFFFFFFFF || !settings.wallBump) {
+    // Height change, on the ground only (a jump or fall is judged where you land).
+    // Settled: on the ground and not moving up or down (sliding off a ledge still reads as grounded).
+    if (ground != 0xFFFFFFFF && fabsf(v.z) < 1) {
+        if (!g_haveFloor) {
+            g_floorZ = o.z;
+            g_haveFloor = true;
+        } else if (fabsf(o.z - g_floorZ) > 6) {
+            float dz = o.z - g_floorZ;
+            int semis = (int)(dz / 8 + (dz > 0 ? 0.5f : -0.5f));
+            if (semis == 0) semis = dz > 0 ? 1 : -1;
+            semis = semis > 12 ? 12 : semis < -12 ? -12 : semis;
+            if (g_step && settings.wallBump) {
+                const SynthStep st[] = {{0, 64, 0.7f, 0.08}, {0.09, 64 + semis, 0.9f, 0.18}};
+                SynthLevel(g_step, settings.wallBumpVolume / 100.0f, 0);
+                SynthLoop(g_step, st, 2, 0.4, true);
+            }
+            char line[64];
+            _snprintf_s(line, _TRUNCATE, "height: %+.0f units", dz);
+            LogTo("nav.log", line);
+            g_floorZ = o.z;
+        }
+    }
+    if (!g_ledge || ground == 0xFFFFFFFF || !settings.wallBump) {
         LedgeOff();
         return;
     }
+    // The nearest edge around you, 16 directions out to kEdgeRange, every 0.1 s.
+    if (t - g_lastEdgeScan > 0.1) {
+        g_lastEdgeScan = t;
+        g_edgeDist = 1e9f;
+        for (int a = 0; a < 16; a++) {
+            float ang = a * 22.5f / deg, dx = cosf(ang), dy = sinf(ang);
+            for (float d = 24; d <= kEdgeRange; d += 24) {
+                if (!FloorAt(o, o.x + dx * d, o.y + dy * d)) {
+                    if (d < g_edgeDist) {
+                        g_edgeDist = d;
+                        g_edgeDirX = dx;
+                        g_edgeDirY = dy;
+                    }
+                    break;
+                }
+                // A wall first: no edge beyond it in this direction.
+                TraceHit wh;
+                Vec3 a1 = {o.x, o.y, o.z + 36}, b1 = {o.x + dx * d, o.y + dy * d, o.z + 36};
+                if (TraceLine(a1, b1, kMaskPlayerSolid, nullptr, wh) && wh.fraction < 1) break;
+            }
+        }
+    }
+    if (g_edgeDist <= kEdgeRange) {
+        float k = 1 - (g_edgeDist - 24) / (kEdgeRange - 24);
+        k = k < 0 ? 0 : k > 1 ? 1 : k;
+        float rel = atan2f(g_edgeDirY, g_edgeDirX) - yaw / deg;
+        SynthLevel(g_ledge, settings.wallBumpVolume / 100.0f * (0.15f + 0.85f * k * k), -sinf(rel));
+        if (!g_ledgeOn) {
+            SynthNoteOn(g_ledge, kEdgeKey, 0.9f);
+            g_ledgeOn = true;
+            LogTo("nav.log", "ledge: edge near");
+        }
+    } else
+        LedgeOff();
+    // Edge stop: heading into an edge right in front of your feet.
+    if (len == 0) return;
     bool keys = (buttons & (IN_FORWARD | IN_BACK | IN_MOVELEFT | IN_MOVERIGHT)) != 0;
     wx /= len;
     wy /= len;
-    int want = 0;
-    if (!FloorAt(o, o.x + wx * 32, o.y + wy * 32)) want = 2;
-    else if (!FloorAt(o, o.x + wx * 96, o.y + wy * 96)) want = 1;
-    if (want == 2 && keys && g_edgeArmed && settings.edgeStop) {
+    bool atEdge = !FloorAt(o, o.x + wx * 32, o.y + wy * 32);
+    if (atEdge && keys && g_edgeArmed && settings.edgeStop) {
         ClientCmd("-forward; -back; -moveleft; -moveright");
         g_edgeArmed = false;
         if (g_kick) {
@@ -106,18 +172,7 @@ void AwareTick(void *p, const Vec3 &o, int buttons, float yaw)
         }
         LogTo("nav.log", "ledge: edge stop");
     }
-    if (!want) g_edgeArmed = true;
-    if (want) {
-        float rel = atan2f(wy, wx) - yaw / deg;
-        SynthLevel(g_ledge, settings.wallBumpVolume / 100.0f, -sinf(rel));
-        if (want != g_ledgeOn) {
-            if (want == 2) SynthLoop(g_ledge, kLedgeEdge, 4, 0.5, false);
-            else SynthLoop(g_ledge, kLedgeNear, 2, 0.5, false);
-            LogTo("nav.log", want == 2 ? "ledge: at the edge" : "ledge: drop ahead");
-        }
-        g_ledgeOn = want;
-    } else
-        LedgeOff();
+    if (!atEdge && FloorAt(o, o.x + wx * 96, o.y + wy * 96)) g_edgeArmed = true; // heading away from edges
     (void)t;
 }
 
@@ -127,7 +182,8 @@ void BumpInit()
 {
     g_kick = SynthLoad("kick");
     g_through = SynthLoad("xylo");
-    g_ledge = SynthLoad("sonar_dark");
+    g_ledge = SynthLoad("edge");
+    g_step = SynthLoad("step");
 }
 
 void BumpTick()
@@ -139,6 +195,7 @@ void BumpTick()
     if (!NavInLevel() || GameUIVisible()) {
         LedgeOff();
         g_havePos = false;
+        g_haveFloor = false;
     } else {
         void *pl = EntAt(1);
         int b = 0;

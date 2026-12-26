@@ -110,9 +110,14 @@ would not take a portal.
 Walking into a wall plays a kick from the wall's side, and again every 0.7 seconds while you keep
 pushing.
 
-Walking toward a drop (more than a jump's height, where you would no longer stand) plays a low dark
-pulse from that side: 8ths about 2.5 metres before the edge, 16ths right at it. Stop or turn. It
-follows the wall bump setting and volume.
+Edges: while there is a drop (more than a jump's height) within about 3 metres in any direction, a
+held electric supersaw bass on E plays from the nearest edge's side, stronger the nearer you are.
+
+Height changes: whenever the floor you stand on is higher or lower than the last one (steps, ramps,
+landing after a fall), a soft mallet plays E then a note above or below it, a semitone for every 8
+units (a step is about 2 semitones, a big fall up to an octave).
+
+Both follow the wall bump setting and volume.
 
 Edge stop (on by default, Ctrl+M): when you walk to the very edge of such a drop, your movement keys
 are let go, with a double knock. Press forward again to step off on purpose; it won't stop you again
