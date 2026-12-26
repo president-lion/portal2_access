@@ -581,6 +581,7 @@ struct Tutorial {
     double lastSweep = -10;
     bool haveSpot = false;
     Vec3 spot = {0, 0, 0}, spotNormal = {0, 0, 0};
+    bool reachedDest = false; // came out where a TutorialDest leads: walk on until its trigger fires
 } g_tut;
 
 bool IsTutorialMap()
@@ -695,6 +696,76 @@ bool SweepWalkSpot(const Vec3 &eye, const Vec3 &feet, Vec3 &out, Vec3 &outNormal
     return found;
 }
 
+// Tutorial stages where you stand by a fixed orange portal and need to come out somewhere you cannot
+// walk to: put your blue on a wall there, then step into the orange. Active while the map's marker
+// trigger for having arrived there still exists.
+struct TutorialDest {
+    const char *map;
+    const char *arrived; // brush model of the trigger_once you touch on arriving
+    Vec3 at;             // the floor to come out on
+    float radius;
+};
+const TutorialDest kTutDest[] = {
+    {"sp_a1_intro3", "*19", {-430, 2010, -128}, 190}, // from the exit ledge up into the observation room
+};
+
+void *FindByModel(const char *model, int &slot)
+{
+    for (int i = 0; i < EntsCount(); i++) {
+        void *e = EntAt(i);
+        const char *m = nullptr;
+        if (e && EntRead(e, "m_ModelName", m) && m && !strcmp(m, model)) {
+            slot = i;
+            return e;
+        }
+    }
+    return nullptr;
+}
+
+// Where you would stand coming out of a portal on this wall spot: 40 out, on the floor below.
+bool ExitFloor(const Vec3 &spot, const Vec3 &n, Vec3 &floor)
+{
+    Vec3 a = {spot.x + n.x * 40, spot.y + n.y * 40, spot.z}, b = {a.x, a.y, spot.z - 150};
+    TraceHit h;
+    if (!TraceLine(a, b, kMaskPlayerSolid, nullptr, h) || h.fraction >= 1 || h.startSolid) return false;
+    floor = h.end;
+    float up = spot.z - floor.z;
+    if (up < 40 || up > 80) return false;
+    // Room to come out: a standing player's box clear just in front of the hole and a step further.
+    Vec3 half = {16, 16, 36};
+    for (float out : {20.f, 44.f}) {
+        Vec3 a = {spot.x + n.x * out, spot.y + n.y * out, floor.z + 38};
+        TraceHit b;
+        if (TraceBox(a, a, half, kMaskPlayerSolid, b) && (b.startSolid || b.fraction < 1)) return false;
+    }
+    return true;
+}
+
+// A wall you can see from your eye, that takes a whole portal, whose exit floor is near `dest`.
+bool SweepDestSpot(const Vec3 &eye, const Vec3 &dest, float radius, Vec3 &out, Vec3 &outN)
+{
+    bool found = false;
+    float best = 1e30f;
+    for (float p = -30; p <= 30; p += 2.5f)
+        for (float y = 0; y < 360; y += 2.5f) {
+            float cp = cosf(-p / kDegrees), sp = sinf(-p / kDegrees);
+            Vec3 end = {eye.x + cp * cosf(y / kDegrees) * 4000, eye.y + cp * sinf(y / kDegrees) * 4000, eye.z + sp * 4000};
+            TraceHit h;
+            if (!TraceLine(eye, end, kMaskShotPortal, nullptr, h) || h.fraction >= 1) continue;
+            if (h.entity != EntAt(0) || (h.surfaceFlags & 0x24) || (h.contents & 0x2) || fabsf(h.normal.z) > 0.5f) continue;
+            Vec3 f;
+            if (!ExitFloor(h.end, h.normal, f)) continue;
+            float dx = f.x - dest.x, dy = f.y - dest.y, d = dx * dx + dy * dy;
+            if (d > radius * radius || fabsf(f.z - dest.z) > 120 || d >= best) continue;
+            if (!PortalFits(h.end, h.normal)) continue;
+            best = d;
+            out = h.end;
+            outN = h.normal;
+            found = true;
+        }
+    return found;
+}
+
 bool TutorialActive(Objective &o)
 {
     if (!g_tut.searched) FindTutorial();
@@ -734,6 +805,90 @@ bool TutorialActive(Objective &o)
     bool canOrange = false;
     EntRead(gun, "m_bCanFirePortal2", canOrange);
     if (canOrange) return false;
+    // 1b. Standing by an open fixed orange you can walk into, with somewhere to come out on the far side.
+    for (auto &td : kTutDest) {
+        if (_stricmp(td.map, g_map)) continue;
+        int aslot = -1;
+        void *arrived = FindByModel(td.arrived, aslot);
+        if (!arrived) continue;
+        float rx = feet.x - td.at.x, ry = feet.y - td.at.y;
+        if (!g_tut.reachedDest && rx * rx + ry * ry < td.radius * td.radius && fabsf(feet.z - td.at.z) < 64) {
+            g_tut.reachedDest = true;
+            LogTo("scan.log", "objective: tutorial stage reached, way on until the next room");
+        }
+        if (g_tut.reachedDest) return false; // from here the way on leads
+        void *orangeNear = nullptr;
+        int orangeSlot = -1;
+        Vec3 oc = {0, 0, 0};
+        for (auto &p : g_tut.portals) {
+            bool orange = false;
+            EntRead(p.second, "m_bIsPortal2", orange);
+            Vec3 c;
+            if (EntAt(p.first) != p.second || !orange || !PortalOpen(p.second) || FiredByPlayer(p.second) || !EntOrigin(p.second, c)) continue;
+            if (WalkIn(feet, c, PortalNormal(p.second), 400)) {
+                orangeNear = p.second;
+                orangeSlot = p.first;
+                oc = c;
+            }
+        }
+        if (!orangeNear) continue;
+        // Your blue already comes out there: into the orange.
+        for (auto &p : g_tut.portals) {
+            bool orange = true;
+            EntRead(p.second, "m_bIsPortal2", orange);
+            Vec3 c, f;
+            if (EntAt(p.first) != p.second || orange || !PortalOpen(p.second) || !FiredByPlayer(p.second) || !EntOrigin(p.second, c)) continue;
+            if (!ExitFloor(c, PortalNormal(p.second), f)) continue;
+            float dx = f.x - td.at.x, dy = f.y - td.at.y;
+            if (dx * dx + dy * dy > td.radius * td.radius) continue;
+            o.cond = orangeNear;
+            o.slot = orangeSlot;
+            o.target = nullptr;
+            o.at = oc;
+            o.proximity = 40;
+            o.fov = 360;
+            o.what = "the orange portal: walk in, your blue is where you come out";
+            return true;
+        }
+        double t = Now();
+        if (t - g_tut.lastSweep > 0.5) {
+            g_tut.lastSweep = t;
+            Vec3 s, n;
+            bool keep = false;
+            if (g_tut.haveSpot) { // keep it while a straight shot still lands on portal surface there
+                TraceHit sh;
+                Vec3 d = {g_tut.spot.x - eye.x, g_tut.spot.y - eye.y, g_tut.spot.z - eye.z};
+                Vec3 past = {g_tut.spot.x + d.x * 0.05f, g_tut.spot.y + d.y * 0.05f, g_tut.spot.z + d.z * 0.05f};
+                if (TraceLine(eye, past, kMaskShotPortal, nullptr, sh) && sh.fraction < 1 && sh.entity == EntAt(0) &&
+                    !(sh.surfaceFlags & 0x24) && !(sh.contents & 0x2)) {
+                    float ex = sh.end.x - g_tut.spot.x, ey = sh.end.y - g_tut.spot.y, ez = sh.end.z - g_tut.spot.z;
+                    Vec3 f;
+                    keep = ex * ex + ey * ey + ez * ez < 16 * 16 && ExitFloor(g_tut.spot, g_tut.spotNormal, f) &&
+                           (f.x - td.at.x) * (f.x - td.at.x) + (f.y - td.at.y) * (f.y - td.at.y) < td.radius * td.radius;
+                }
+            }
+            if (!keep) {
+                g_tut.haveSpot = SweepDestSpot(eye, td.at, td.radius, s, n);
+                if (g_tut.haveSpot) {
+                    g_tut.spot = s;
+                    g_tut.spotNormal = n;
+                    char line[128];
+                    _snprintf_s(line, _TRUNCATE, "objective: tutorial spot -> point at %.0f %.0f %.0f (far side)", s.x, s.y, s.z);
+                    LogTo("scan.log", line);
+                }
+            }
+        }
+        if (!g_tut.haveSpot) return false;
+        o.cond = &g_tut.spotNormal; // a different goal from the walk-in spot
+        o.slot = -2;
+        o.target = nullptr;
+        o.at = g_tut.spot;
+        o.proximity = 60;
+        o.fov = 360;
+        o.what = "where to put your blue portal, to come out on the far side";
+        o.aim = true;
+        return true;
+    }
     bool orangeAway = false;
     for (auto &p : g_tut.portals) {
         bool orange = false;

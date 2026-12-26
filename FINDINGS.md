@@ -291,3 +291,13 @@ IMemAlloc: 5 Free(void*) (verified: `ret 4`; index 4 is the debug Free with `ret
 - `-p2a_test` makes the plugin read commands from `logs\test_in.txt` (dump, screen, cmd ...).
   `-p2a_nospeech` keeps Prism from speaking; every line still goes to speech.log.
 - `tools\run_test.sh` rebuilds the test copy's plugin and restarts the game; `tools\t.sh` sends keys.
+
+## Tutorial far-side stage (sp_a1_intro3 exit ledge)
+- Standing on the ledge by portal_orange_2 (96 2296 -200), the floor ahead is a drop; the only way on is a blue
+  portal on the observation room's back wall (around -300..-500, 1920..1984, z -40..-60), then walking into the
+  orange (with a jump: the orange's lip stops you 16 units out). You come out at about -310 2096 -128.
+- objective.cpp kTutDest lists such stages: map, the trigger_once that marks the stage (*19 here, deleted when you
+  reach room 2), the floor to come out on and a radius. SweepDestSpot sweeps from the eye for a wall that takes a
+  whole portal (PortalFits) and whose exit (ExitFloor: floor 40..80 below the hole, standing box clear at 20 and 44
+  units out) lands near that floor. Once your blue is there, the pad points at the orange. Arriving there ends
+  the stage and the way on takes over.
