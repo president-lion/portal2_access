@@ -28,6 +28,13 @@ mk() {
 
 db() { CALMSYNTH_PATCH=$1.calmsynth $CS set "voice sum" "minimixer output dB" $2 > /dev/null; }
 MKONLY=${MKONLY:-all}
+# Edge warning: a held supersaw bass (E2), louder as an edge nears. Height changes: a soft mallet.
+if [ "$MKONLY" = edge ]; then
+  mk edge "if(h <= 64, 1 / h, 0)" 7 0.32 0.04 1 1 0.15 0.08 0.6 "Edge Warning"
+  mk step "if(h == 1, 1, if(h == 4, 0.35, if(h == 10, 0.12, 0)))" 1 0 0.002 0.3 0 0.15 0.15 0.8 "Height Step"
+  db edge -4; db step 4
+  exit 0
+fi
 [ "$MKONLY" = portals ] || mk glass "if(h == 1, 1, if(h == 2, 0.35, if(h == 3, 0.12, if(h == 4, 0.28, if(h == 6, 0.1, if(h == 8, 0.14, 0))))))" 3 0.09 0.25 1 1 0.6 0.3 2.5 "Cube Glass Pad"
 # The glass timbre plucked: plays over the pad while a cube can be picked up.
 [ "$MKONLY" = portals ] || mk glass_pluck "if(h <= 16, (1 / h) * (1 + 0.6 * (h % 2)), 0)" 1 0 0.0005 0.16 0 0.1 0.2 1.2 "Cube Pluck"
@@ -44,13 +51,6 @@ mk hum_orange_closed "if(h == 1, 1, if(h == 2, 0.25, if(h == 3, 0.06, 0)))" 2 0.
 # portalable ones.
 [ "$MKONLY" = portals ] || mk sonar_dark "if(h <= 9, if(h % 2 == 1, 1 / h, 0.25 / h), 0)" 2 0.12 0.02 1 1 0.06 0.12 1.0 "Surface Scan Plain"
 [ "$MKONLY" = portals ] || mk sonar_buzz "if(h <= 48, 1 / h ^ 0.75, 0)" 3 0.35 0.01 1 1 0.05 0.08 0.8 "Surface Scan Portalable"
-# Edge warning: a held supersaw bass (E2), louder as an edge nears. Height changes: a soft mallet.
-if [ "$MKONLY" = edge ]; then
-  mk edge "if(h <= 64, 1 / h, 0)" 7 0.32 0.04 1 1 0.15 0.08 0.6 "Edge Warning"
-  mk step "if(h == 1, 1, if(h == 4, 0.35, if(h == 10, 0.12, 0)))" 1 0 0.002 0.3 0 0.15 0.15 0.8 "Height Step"
-  db edge -4; db step 4
-  exit 0
-fi
 # Levels set by ear after the first renders.
 [ "$MKONLY" = portals ] || { db glass -10; db glass_pluck 0; db pulse 4; db xylo 6; db sonar_buzz -6; for b in sonar_dark sonar_buzz; do CALMSYNTH_PATCH=$b.calmsynth $CS setting note "bend range" 12 > /dev/null; done; }
 { [ "$MKONLY" = pluck ] || [ "$MKONLY" = xylo ] || [ "$MKONLY" = sonar ]; } && exit 0
