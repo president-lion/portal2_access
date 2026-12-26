@@ -130,11 +130,12 @@ const SynthStep kXyloBlueIn[] = {{0, kBlueKey + 24, 0.9f, 0.06}, {0.125, kBlueKe
                                  {0.25, kBlueKey + 24, 0.9f, 0.06}, {0.375, kBlueKey + 24, 0.9f, 0.06}};
 const SynthStep kXyloOrangeIn[] = {{0, kOrangeKey + 24, 0.9f, 0.06}, {0.125, kOrangeKey + 24, 0.9f, 0.06},
                                    {0.25, kOrangeKey + 24, 0.9f, 0.06}, {0.375, kOrangeKey + 24, 0.9f, 0.06}};
-// Straight in, but you must jump: the 16ths hop up an octave every other note.
-const SynthStep kXyloBlueJump[] = {{0, kBlueKey + 24, 0.9f, 0.06}, {0.125, kBlueKey + 36, 0.9f, 0.06},
-                                   {0.25, kBlueKey + 24, 0.9f, 0.06}, {0.375, kBlueKey + 36, 0.9f, 0.06}};
-const SynthStep kXyloOrangeJump[] = {{0, kOrangeKey + 24, 0.9f, 0.06}, {0.125, kOrangeKey + 36, 0.9f, 0.06},
-                                     {0.25, kOrangeKey + 24, 0.9f, 0.06}, {0.375, kOrangeKey + 36, 0.9f, 0.06}};
+// Straight in, but you must jump: a quick rising run up the portal's note (root, third, fifth, octave)
+// then a rest, over and over.
+const SynthStep kXyloBlueJump[] = {{0, kBlueKey + 24, 0.9f, 0.05}, {0.0625, kBlueKey + 28, 0.9f, 0.05},
+                                   {0.125, kBlueKey + 31, 0.9f, 0.05}, {0.1875, kBlueKey + 36, 0.9f, 0.08}};
+const SynthStep kXyloOrangeJump[] = {{0, kOrangeKey + 24, 0.9f, 0.05}, {0.0625, kOrangeKey + 28, 0.9f, 0.05},
+                                     {0.125, kOrangeKey + 31, 0.9f, 0.05}, {0.1875, kOrangeKey + 36, 0.9f, 0.08}};
 
 // Portals you were stopped short of while walking straight in (a leaning wall or a lip below the
 // hole: the game decides, a trace cannot tell): from then on they ask for a jump. Kept by entity

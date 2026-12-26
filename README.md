@@ -127,8 +127,9 @@ Coming out of a portal plays a quick rising run on the xylophone. Exits often op
 ledge, so let go of forward when you hear it.
 
 If you walk straight at a portal (the xylophone in 16ths) and stop short of it, because the wall
-leans or there is a lip below the hole, the xylophone switches to 16ths that hop up an octave every
-other note, and Home says to jump into it: hold forward and jump.
+leans or there is a lip below the hole, the xylophone switches to a quick rising run up the portal's
+note (four notes up to the octave, then a short rest, over and over), and Home says to jump into it:
+hold forward and jump.
 
 The chamber sign is read when the map switches it on, as you come to it, not when the level loads.
 
